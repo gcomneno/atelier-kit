@@ -18,6 +18,10 @@ hero banner copy, catalog and collection copy, About, items, news, footer/layout
 contact labels and Signal Cloud editorial text. The canonical field-by-field list is
 [`docs/architecture/marked-text-inventory.md`](../architecture/marked-text-inventory.md).
 
+News currently uses Atelier Mark for title, excerpt and standard body. The
+planned body-only Markdown contract is explained [below](#planned-news-body-markdown-issue-374);
+this documentation phase does not enable it in Studio or on the visitor site.
+
 Plain text without `{` is unchanged.
 
 ## Syntax
@@ -75,11 +79,52 @@ Open **Studio → Help** (`/studio/help`) for a short operator summary in the st
 
 ## Limitations
 
-- Item/news bodies
+- Structural Markdown formatting (headings, lists, links and code blocks) is
+  not provided by Atelier Mark. The original v1 exclusion of item/news bodies
+  is historical: the current [inventory](../architecture/marked-text-inventory.md)
+  includes marked item description/notice and standard News body.
 - Custom hex colors or HTML
 - Custom font names, URLs or CSS
 - Nested tags
 - Arbitrary sizes or colors
+
+## Planned News body Markdown (issue #374)
+
+**Status:** documentation for later implementation, not an available Studio
+feature. See the [News body contract](../architecture/news-markdown-contract.md)
+for ownership, compatibility and pending verification.
+
+After implementation, new standard News records will explicitly store
+`body_format: markdown` alongside their existing YAML `body` string. News
+titles and excerpts will continue to use Atelier Mark. BookReading and its
+structured or legacy reading behavior remain unchanged.
+
+Existing records without `body_format` will permanently keep legacy Atelier
+Mark behavior. Explicit `body_format: atelier-mark` also stays legacy. Any
+other explicit value besides `markdown` is an error, including blank or null
+values. Markdown-looking punctuation does not select a format. An ordinary
+edit, upgrade or save will not convert an existing record. Existing Club
+articles require a separate explicit adoption; this phase does not rewrite
+their source or fix their published output.
+
+The proposed Markdown profile covers emphasis, links, code, paragraphs,
+headings, lists, blockquotes and thematic breaks. The exact CommonMark profile
+and proposed `markdown-it` dependency still require verification. Raw HTML
+must not execute, unsafe links must not become active output, and consumer
+presentation options cannot override those safety rules. Atelier Mark tokens
+inside a Markdown body are ordinary text, not additional formatting.
+
+Keep Markdown indentation, blank lines, trailing spaces and line breaks in
+the source. The future editor, preview and save path must preserve them. YAML
+literal blocks (`body: |` or `body: |-`, depending on the intended final newline)
+can retain line breaks; folded blocks can change their meaning. Do not strip
+formatting marks manually to work around current rendering.
+
+Giada UI will own generic safe rendering and plain-text projection. Atelier-Kit
+will own format selection, Studio, validation, persistence, feeds and integration.
+The component root export and helper-only `/markdown` Node export are proposed,
+not implemented or finalized. A separately verified immutable package artifact
+and kit integration are required before authors can use this workflow.
 
 ## Legacy tagline display configuration
 

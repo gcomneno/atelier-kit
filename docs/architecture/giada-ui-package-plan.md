@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-**Status:** Phase 3 implementation plan, updated at Atelier-Kit commit `dc5c996`. This document authorizes no repository creation, publication, code move, dependency change, or broader extraction. The trial contains exactly `SocialIcon` and `FormStatus`; the current Atelier-Kit source `src/lib/components/StudioFormStatus.svelte` is historical migration input only. `JsonLd`, `PageSocialMeta`, Atelier Mark, and every other component remain out of scope.
+**Status:** historical Phase 3 implementation plan, updated at Atelier-Kit commit `dc5c996`. The original plan below is retained as the first-trial record, not a current package inventory. This document authorizes no repository creation, publication, code move, dependency change, or broader extraction. The historical trial contains exactly `SocialIcon` and `FormStatus`; the Atelier-Kit source `src/lib/components/StudioFormStatus.svelte` is historical migration input only. `JsonLd`, `PageSocialMeta`, Atelier Mark, and every other component remain out of scope for that trial. Issue #374 is a separate follow-up documented in [its staged plan](#issue-374-markdown-follow-up-plan).
 
 Evidence labels used below are **Observed** (verified in this repository), **Decision** (binding for the trial), **Assumption to verify** (must become evidence before implementation passes), and **Deferred** (deliberately not needed to begin the trial).
 
@@ -492,3 +492,67 @@ This design/documentation phase is complete when:
 - `JsonLd`, `PageSocialMeta`, Atelier Mark, application features, and all other components remain excluded;
 - no `SocialIcon` extraction is accepted until icon provenance is resolved;
 - successful completion authorizes only evaluation of the private two-component trial, never npm publication, a stable release, or another extraction automatically.
+
+## Issue #374 Markdown follow-up plan
+
+**Status:** Phase 1 documentation only. The
+[News body contract](news-markdown-contract.md) records consumer behavior;
+Giada UI's
+[Markdown contract](https://github.com/gcomneno/giadaware-ui-components/blob/main/docs/architecture/markdown-contract.md)
+records the generic package responsibility. No stage below is claimed complete
+by writing this plan, and no implementation, dependency or artifact changes
+belong to Phase 1.
+
+### Historical plan and current baseline
+
+The first trial's `0.0.0`, two-component scope, reserved public visitor/Studio
+subpaths, zero-runtime-dependency assumption and tarball-only/Git-dependency
+rejection are historical trial constraints. Current Giada UI has a broader
+root public component API, root JavaScript and explicit CSS exports, and its
+own release/version and immutable consumption policies. That history must not
+be used to recreate obsolete exports or reset the current package identity.
+Atelier-Kit's inspected dependency pins
+`vendor/giadaware-ui-components/3980787/giadaware-ui-components-0.1.0.tgz`;
+the sibling repository's newer source is not proof of what that artifact
+contains. Installing Markdown support will require separate artifact evidence.
+
+### Ordered work and evidence
+
+| Stage | Owner and output | Gate before proceeding |
+| --- | --- | --- |
+| 1. Documentation | Both repositories: ownership, compatibility, safety and proposed API/profile | Review the six-file contract; no runtime or package changes |
+| 2. Generic package implementation | Giada UI: safe Markdown renderer and matching plain projection | Verify profile/engine, typed API, security denials, SSR/hydration/a11y, Node imports and package graphs |
+| 3. New immutable artifact | Giada UI artifact producer and consumer maintainer | Exact source commit, new path/filename, checksum, packed-file review and clean-consumer validation; preserve old artifact |
+| 4. Atelier-Kit integration | News schema/resolver, creation/editing, validation, persistence, rendering and plain consumers | Format/whitespace/legacy regressions, matching preview/visitor, feeds, kit gates and rollback using exact artifact |
+| 5. Explicit downstream adoption | Existing consumers, including Club | Deliberate format selection, actual published-page/projection verification, no source rewrite workaround |
+
+The generic responsibility belongs to Giada UI; News models, format resolution,
+Studio, validation/Doctor, persistence and feed integration stay in Atelier-Kit.
+Atelier Mark, News title/excerpt and BookReading keep their existing ownership
+and behavior. No consumer hook may weaken the package's security restrictions.
+
+A bounded CommonMark profile and `markdown-it` are proposals to verify in stage
+2, not completed decisions or permission to install dependencies now. A Markdown
+component root export and helper-only `/markdown` Node export are **PROPOSED**,
+not implemented or finalized. Names, conditions, types and dependency isolation
+must be reviewed against the actual package before adoption.
+
+### Consumer compatibility and artifact discipline
+
+New standard News records explicitly persist `body_format: markdown` after
+implementation. Missing `body_format` permanently means legacy Atelier Mark;
+explicit `atelier-mark` remains legacy and unknown explicit values are errors.
+Creation defaults never reinterpret existing records. Do not infer formats,
+convert markup or automatically migrate existing content. Preserve Markdown
+source whitespace through loading, Studio, validation and YAML writes.
+
+Never rebuild over the current pinned tarball. Give changed bytes a new
+immutable identity, verify those bytes independently in a clean consumer, then
+update the kit dependency and lockfile in a separately scoped integration.
+Retain the previous artifact and pin so rollback does not require content
+conversion. Source imports, sibling HEAD, links and workspace success do not
+replace packed-artifact proof. Publication remains outside this work.
+
+The original Club acceptance example is a downstream adoption gate, not an
+automatic consequence of new-record defaults. Its existing content requires
+separate explicit adoption; Phase 1 neither rewrites it nor claims it fixed.

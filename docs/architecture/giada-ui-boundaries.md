@@ -2,7 +2,11 @@
 
 ## 1. Status and scope
 
-**Status:** accepted architecture for Phase 2; implementation is intentionally deferred to Phase 3.
+**Status:** historical accepted architecture for Phase 2. Sections 2–23 retain
+the original extraction decisions and observations, including the initial
+two-component trial, proposed subpaths and possible Atelier Mark sibling.
+They are not a current package/export inventory. The current issue #374
+Markdown boundary is recorded in [section 24](#24-news-markdown-follow-up-issue-374).
 
 This document defines the product, dependency, data, localization, styling, runtime, and migration boundaries between `giadaware-ui-components`, Atelier-Kit, future GiadaWare applications, and client sites assembled from configuration and content. It makes no repository, package, or extraction change.
 
@@ -441,3 +445,50 @@ Phase 3 may begin only when all of the following are true:
 - no proposal includes `JsonLd`, `PageSocialMeta`, Atelier Mark, application features, or later candidates in the first extraction.
 
 Meeting these criteria authorizes scaffolding and the two-component trial only. Adding any later candidate requires its individual inversion and testing gate plus evidence from the evaluation stage.
+
+## 24. News Markdown follow-up (issue #374)
+
+**Status:** Phase 1 documentation contract; implementation and adoption remain
+separate future work. See the [News body contract](news-markdown-contract.md)
+and Giada UI's companion
+[Markdown contract](https://github.com/gcomneno/giadaware-ui-components/blob/main/docs/architecture/markdown-contract.md).
+
+The historical two-component limit above applies to the first extraction
+trial. The inspected Giada UI package now has a broader root public surface;
+its manifest exposes the root JavaScript entry and `styles.css`, while visitor
+and Studio groupings are internal. The original three-public-entry topology,
+`0.0.0` trial identity and related migration instructions above are historical,
+not requirements to restore old exports or overwrite current artifacts.
+
+For this follow-up, Giada UI owns **safe generic Markdown rendering and plain
+projection**. Atelier-Kit owns News schemas and format resolution, Studio,
+validation/Content Doctor, YAML persistence, feeds and consumer integration.
+The one-way dependency remains binding. Giada UI must not import Atelier Mark,
+News models, application routes, i18n contexts or server authority.
+
+This qualifies the historical blanket requirement that applications pre-resolve
+all rich rendering: the admitted generic Markdown renderer may own its safe
+parsing and projection. Atelier Mark remains in Atelier-Kit; its possible
+sibling package is still only a historical future option. `EditorialText`,
+`MarkedTextField` and `BookReading` are not extracted by this contract.
+
+New standard News records must explicitly persist `body_format: markdown` once
+support is implemented. Missing `body_format` permanently means legacy Atelier
+Mark; explicit `atelier-mark` is legacy; unknown explicit values are errors.
+No inference, conversion or automatic existing-content migration is allowed.
+News title/excerpt remain Atelier Mark and BookReading is unchanged. Markdown
+source whitespace must survive load/edit/save. Existing Club content requires
+separate explicit adoption.
+
+Consumer presentation hooks cannot override package security restrictions.
+Raw HTML must not execute, unsafe protocols must not become active output,
+and escaping cannot be disabled. A bounded CommonMark profile and `markdown-it`
+remain proposals requiring verification. A component root export and helper-only
+`/markdown` Node export are **PROPOSED**, not implemented or finalized; they
+do not expand the historical visitor/Studio public subpaths.
+
+Package implementation, immutable artifact migration and kit adoption each
+need separate verification. Preserve old pinned artifact bytes and identify
+new ones by source commit, path/filename and checksum. This documentation
+change supplies no runtime, package, security-test or downstream adoption
+results and authorizes no publication.

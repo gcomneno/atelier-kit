@@ -162,6 +162,62 @@
     font-weight: 700;
   }
 
+  :global([data-signal-option-style='cloud']) .options button {
+    --signal-option-image: url('./signal-option-assets/cloud-chiara.svg');
+    position: relative;
+    isolation: isolate;
+    justify-content: center;
+    min-width: min(6.7rem, 100%);
+    min-height: 3.45rem;
+    padding: 0.9rem 1.1rem;
+    border-color: transparent;
+    background: transparent;
+    color: #34251d;
+    font-size: 0.9375rem;
+    text-align: center;
+  }
+
+  :global([data-signal-option-style='cloud']) .options button::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--signal-option-image) center / 100% 100% no-repeat;
+    filter: drop-shadow(0 2px 2px rgb(52 37 29 / 0.16));
+  }
+
+  :global([data-signal-option-style='cloud']) .options button:hover {
+    --signal-option-image: url('./signal-option-assets/cloud-hover.svg');
+  }
+
+  :global([data-signal-option-style='cloud']) .options button.selected {
+    --signal-option-image: url('./signal-option-assets/cloud-scelta.svg');
+  }
+
+  :global([data-signal-option-style='cloud']) .options button:focus-visible {
+    outline-color: #89592f;
+  }
+
+  :global([data-signal-option-style='cloud']) .options .selected-mark {
+    background: #89592f;
+    color: white;
+  }
+
+  @media (forced-colors: active) {
+    :global([data-signal-option-style='cloud']) .options button {
+      border-color: ButtonText;
+    }
+
+    :global([data-signal-option-style='cloud']) .options button::before {
+      display: none;
+    }
+
+    :global([data-signal-option-style='cloud']) .options button.selected {
+      border-color: Highlight;
+    }
+  }
+
   .selected-mark {
     display: inline-grid;
     place-items: center;

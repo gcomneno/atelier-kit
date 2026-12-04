@@ -399,6 +399,9 @@ export default {
           'Use this for a full-page background or a top strip below the header. Custom home layouts may rely on this asset instead of the hero banner.',
         currentBackground: 'Current: {path}',
         removeBackground: 'Remove background image',
+        signalOptionStyle: 'Signal answer style',
+        signalOptionStyleStandard: 'Standard',
+        signalOptionStyleCloud: 'Clouds',
         backgroundFit: 'Background layout',
         backgroundFitTop: 'Top (cover)',
         backgroundFitCenter: 'Center (cover)',
@@ -1253,6 +1256,7 @@ export default {
       '{source}: site.appearance.font_preset must be one of: system, inter, source-serif, fraunces, dm-sans, lora.',
     appearanceBackgroundFitInvalid:
       '{source}: site.appearance.background_fit must be one of: top, center, contain.',
+    appearanceSignalOptionStyleInvalid: '{source}: site.appearance.signal_option_style must be one of: standard, cloud.',
     analyticsMustBeObject: '{source}: site.analytics must be an object when present.',
     analyticsProviderInvalid: '{source}: site.analytics.provider must be "vercel".',
     analyticsEnabledInvalid: '{source}: site.analytics.enabled must be true or false.',

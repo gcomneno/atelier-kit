@@ -20,7 +20,7 @@ import {
 } from '../src/lib/structured-reading.js';
 import { isValidSocialUrl, normalizeSocialId } from '../src/lib/social-networks.js';
 import { isFontPreset } from '../src/lib/site-typography.js';
-import { isAppearancePreset } from '../src/lib/site-appearance.js';
+import { isAppearancePreset, isSignalOptionStyle } from '../src/lib/site-appearance.js';
 import { validateSiteAnalyticsConfig } from '../src/lib/site-analytics.js';
 import { getSignalCloudFaqIssues } from '../src/lib/signal-cloud-faq-validation.js';
 import { analyzeCatalogItemRelations, normalizeCatalogItemId } from '../src/lib/item-relations.js';
@@ -422,6 +422,10 @@ function validateAppearance(appearance, source) {
     if (typeof appearance.background_fit !== 'string' || !BACKGROUND_FITS.has(appearance.background_fit)) {
       failKey('appearanceBackgroundFitInvalid', { source });
     }
+  }
+
+  if ('signal_option_style' in appearance && !isSignalOptionStyle(appearance.signal_option_style)) {
+    failKey('appearanceSignalOptionStyleInvalid', { source });
   }
 }
 

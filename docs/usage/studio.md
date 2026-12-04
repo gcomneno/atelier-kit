@@ -66,6 +66,7 @@ The studio edits:
 - collection-wide Home/page eyebrows (`config/collections.yaml`) and collections (`content/collections/*.yaml`)
 - news posts (`content/news/*.yaml`)
 - Signal Cloud questions, answer labels and optional public FAQ answers (`config/signal-clouds.yaml`)
+- Signal Cloud answer shape in **Visitor appearance** (`site.appearance.signal_option_style` in `config/site.yaml`): **Standard** (the default) or **Clouds**. This changes presentation only.
 - publish readiness via Content Doctor (`/studio/readiness`)
 
 The studio does **not** yet:

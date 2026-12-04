@@ -229,3 +229,13 @@ test('keeps legacy, custom and invalid-preset resolution compatible', () => {
     APPEARANCE_PRESETS.warm
   );
 });
+test('opts into cloud-shaped answers without changing default resolution', () => {
+  const standard = resolveSiteAppearance({ preset: 'dark' });
+  assert.equal(standard.signal_option_style, undefined);
+  assert.deepEqual(resolveSiteAppearance({ preset: 'dark', signal_option_style: 'standard' }), standard);
+  assert.deepEqual(resolveSiteAppearance({ preset: 'dark', signal_option_style: 'invalid' }), standard);
+  assert.deepEqual(resolveSiteAppearance({ preset: 'dark', signal_option_style: 'cloud' }), {
+    ...standard,
+    signal_option_style: 'cloud'
+  });
+});

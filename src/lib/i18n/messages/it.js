@@ -401,6 +401,9 @@ export default {
           'Usa questo campo per uno sfondo a tutta pagina o una fascia alta sotto l’header. Se il sito ha una home personalizzata, potrebbe usare solo questo asset al posto del hero banner.',
         currentBackground: 'Attuale: {path}',
         removeBackground: 'Rimuovi immagine di sfondo',
+        signalOptionStyle: 'Stile delle risposte dei Signal Clouds',
+        signalOptionStyleStandard: 'Standard',
+        signalOptionStyleCloud: 'Nuvolette',
         backgroundFit: 'Layout sfondo',
         backgroundFitTop: 'Alto (cover)',
         backgroundFitCenter: 'Centro (cover)',
@@ -1260,6 +1263,7 @@ export default {
       '{source}: site.appearance.font_preset deve essere uno tra: system, inter, source-serif, fraunces, dm-sans, lora.',
     appearanceBackgroundFitInvalid:
       '{source}: site.appearance.background_fit deve essere uno tra: top, center, contain.',
+    appearanceSignalOptionStyleInvalid: '{source}: site.appearance.signal_option_style deve essere uno tra: standard, cloud.',
     analyticsMustBeObject: '{source}: site.analytics deve essere un oggetto quando presente.',
     analyticsProviderInvalid: '{source}: site.analytics.provider deve essere "vercel".',
     analyticsEnabledInvalid: '{source}: site.analytics.enabled deve essere true oppure false.',

@@ -2,7 +2,7 @@
 
 import { fail } from '@sveltejs/kit';
 import { guardStudio } from '$lib/server/studio-guard.js';
-import { appearanceFromForm, deriveCardColor, resolveSiteAppearance } from '$lib/site-appearance.js';
+import { appearanceFromForm, deriveCardColor, isSignalOptionStyle, resolveSiteAppearance } from '$lib/site-appearance.js';
 import {
   parseImageFocalPoint,
   parseImageFocalPointFormFields
@@ -102,7 +102,8 @@ function buildAppearanceYaml(appearance, backgroundImage = '') {
     font_preset: appearance.font_preset,
     header_title_color: appearance.header_title_color,
     intro_title_color: appearance.intro_title_color,
-    background_fit: appearance.background_fit
+    background_fit: appearance.background_fit,
+    ...(appearance.signal_option_style === 'cloud' ? { signal_option_style: 'cloud' } : {})
   };
 
   if (backgroundImage) {
@@ -793,6 +794,11 @@ export async function saveAppearanceAction({ request }) {
   const formData = await request.formData();
 
   try {
+    const signalOptionStyle = formData.get('signal_option_style');
+    if (signalOptionStyle !== null && !isSignalOptionStyle(signalOptionStyle)) {
+      throw new Error(t('validate.appearanceSignalOptionStyleInvalid', { source: 'config/site.yaml' }));
+    }
+
     const backgroundMutation = readImageMutation(formData, 'background_upload', 'remove_background', locale);
     const appearance = appearanceFromForm(
       formData.get('preset'),
@@ -820,7 +826,11 @@ export async function saveAppearanceAction({ request }) {
     if (backgroundMutation.remove) backgroundImage = '';
     else if (backgroundMutation.upload) backgroundImage = await saveSiteBackgroundUpload(backgroundMutation.upload, locale);
 
-    site.appearance = buildAppearanceYaml(appearance, backgroundImage);
+    const selectedSignalStyle = signalOptionStyle ?? existingAppearance.signal_option_style;
+    site.appearance = buildAppearanceYaml(
+      { ...appearance, signal_option_style: selectedSignalStyle },
+      backgroundImage
+    );
 
     writeProjectYaml('config/site.yaml', { site });
     const validation = runStructuralValidation();

@@ -2,8 +2,9 @@
 /** @typedef {import('./site-typography.js').FontPreset} FontPreset */
 
 /** @typedef {'top' | 'center' | 'contain'} BackgroundFit */
+/** @typedef {'standard' | 'cloud'} SignalOptionStyle */
 
-/** @typedef {{ preset: AppearancePreset, base_color: string, accent_color: string, text_color: string, heading_color: string, card_color: string, font_preset: FontPreset, header_title_color: string, intro_title_color: string, background_image?: string, background_fit?: BackgroundFit }} SiteAppearance */
+/** @typedef {{ preset: AppearancePreset, base_color: string, accent_color: string, text_color: string, heading_color: string, card_color: string, font_preset: FontPreset, header_title_color: string, intro_title_color: string, background_image?: string, background_fit?: BackgroundFit, signal_option_style?: SignalOptionStyle }} SiteAppearance */
 
 import { fontFamilyCss, resolveFontPreset } from './site-typography.js';
 
@@ -98,6 +99,14 @@ const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 /**
  * @param {unknown} value
+ * @returns {value is SignalOptionStyle}
+ */
+export function isSignalOptionStyle(value) {
+  return value === 'standard' || value === 'cloud';
+}
+
+/**
+ * @param {unknown} value
  * @returns {value is BackgroundFit}
  */
 export function isBackgroundFit(value) {
@@ -163,6 +172,7 @@ export function resolveSiteAppearance(appearance) {
     ),
     font_preset: resolveFontPreset(appearance.font_preset),
     background_fit: resolveBackgroundFit(appearance.background_fit),
+    ...(appearance.signal_option_style === 'cloud' ? { signal_option_style: 'cloud' } : {}),
     ...(typeof appearance.background_image === 'string' && appearance.background_image.trim() !== ''
       ? { background_image: appearance.background_image.trim() }
       : {})

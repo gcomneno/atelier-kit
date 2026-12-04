@@ -29,6 +29,7 @@
   let introTitleColor = $state(initialAppearance.intro_title_color);
   let cardColor = $state(initialAppearance.card_color);
   let backgroundFitDraft = $state(initialAppearance.background_fit ?? 'top');
+  let signalOptionStyleDraft = $state(initialAppearance.signal_option_style ?? 'standard');
   let removeBackground = $state(false);
   let hasNewBackground = $state(false);
   const imageMutationMessages = {
@@ -49,6 +50,7 @@
     introTitleColor = next.intro_title_color;
     cardColor = next.card_color;
     backgroundFitDraft = next.background_fit ?? 'top';
+    signalOptionStyleDraft = next.signal_option_style ?? 'standard';
     removeBackground = false;
     hasNewBackground = false;
 
@@ -69,6 +71,7 @@
       presetDraft !== appearanceForm.preset ||
       fontPresetDraft !== appearanceForm.font_preset ||
       backgroundFitDraft !== (appearanceForm.background_fit ?? 'top') ||
+      signalOptionStyleDraft !== (appearanceForm.signal_option_style ?? 'standard') ||
       baseColor !== appearanceForm.base_color ||
       accentColor !== appearanceForm.accent_color ||
       textColor !== appearanceForm.text_color ||
@@ -152,6 +155,14 @@
       <p class="font-preview-title">{t('studio.site.appearance.fontPreviewTitle')}</p>
       <p class="font-preview-body">{t('studio.site.appearance.fontPreviewBody')}</p>
     </div>
+
+    <label>
+      <StudioFieldLabel label={t('studio.site.appearance.signalOptionStyle')} />
+      <select name="signal_option_style" bind:value={signalOptionStyleDraft}>
+        <option value="standard">{t('studio.site.appearance.signalOptionStyleStandard')}</option>
+        <option value="cloud">{t('studio.site.appearance.signalOptionStyleCloud')}</option>
+      </select>
+    </label>
 
     <div class="color-fields">
       <label>

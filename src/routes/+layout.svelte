@@ -85,7 +85,12 @@
 {#if isStudio}
   {@render children()}
 {:else}
-  <div class="site-root" data-giu-theme={giadaThemePreset} style={appearanceStyle}>
+  <div
+    class="site-root"
+    data-giu-theme={giadaThemePreset}
+    data-signal-option-style={data.appearance?.signal_option_style}
+    style={appearanceStyle}
+  >
     <SiteHeader
       site={data.site}
       menuNav={data.menuNav}

@@ -32,3 +32,19 @@ jobs:
 
       - name: Build project
         run: npm run build
+
+  windows-cross-spawn:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Native Windows cross-spawn regression
+        shell: pwsh
+        run: |
+          node -e "require('node:assert/strict').equal(process.platform, 'win32')"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows platform gate failed' }
+          node --test --test-concurrency=1 test/cross-spawn-windows.test.js
+          if ($LASTEXITCODE -ne 0) { throw 'Windows regression failed' }

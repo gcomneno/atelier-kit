@@ -56,6 +56,24 @@ to the existing upgrade contract.
 
 ## Supported upgrade path
 
+The Node 24 baseline requires a separately reviewed migration for older consumers.
+Run the **current Kit's** upgrader from the Kit checkout:
+
+```bash
+node scripts/site-upgrade.js --target ../client-site --from . --dry-run
+```
+
+Historical consumer-local upgrade scripts predate this refusal and must not be
+used to cross the baseline. The current upgrader refuses before any writes
+(including with `--yes` or `--dry-run`) unless consumer `package.json` already
+declares exactly `engines.node: ">=24.11.0 <25"`. Missing, broader or differently
+written ranges require manual review; semver equivalence is not inferred.
+The separate migration must review the installed Node version, consumer-owned
+manifest/lockfile, `.nvmrc` and deployment configuration, including Vercel build
+Node 24.x and function runtime `nodejs24.x`. Ordinary upgrade does not migrate
+those requirements or replace consumer-owned configuration. Updating only the
+engine declaration is not a complete migration.
+
 The supported upgrade path is the repository-backed Atelier-Kit site upgrade
 workflow.
 

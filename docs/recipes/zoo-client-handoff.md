@@ -12,7 +12,7 @@ Template di partenza: **`artwork`** (catalogo visivo → animali e aree del parc
 
 | Cosa serve | Note |
 |------------|------|
-| Node.js 18+ | Sulla macchina operatore |
+| Node.js 24 LTS (minimo 24.11.0, unica major supportata) | Sulla macchina operatore |
 | Repo `atelier-kit` | Es. `~/Progetti/atelier-kit` |
 | Atelier Desktop | `cd atelier-kit/desktop && npm run tauri dev` |
 | Account GitHub + Vercel | Solo in fase deploy (Passo 7) |

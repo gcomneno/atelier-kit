@@ -1,5 +1,11 @@
 # Deploy to Vercel
 
+Use Node.js 24 LTS only, minimum 24.11.0 (`>=24.11.0 <25`), with npm.
+Use a qualified patched Node 24.x for local validation. Select Node 24.x in
+Vercel project settings for builds; Adapter Vercel explicitly selects
+`nodejs24.x` for functions in `vite.config.js`. This does not change the
+Visitor, Local, Hosted or Demo authority boundaries.
+
 Atelier-Kit is configured to use the Vercel adapter.
 
 It does not require a database in version 1.0.

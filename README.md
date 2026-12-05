@@ -72,6 +72,10 @@ See [GitHub Releases](https://github.com/gcomneno/atelier-kit/releases) for high
 
 ## Quick start
 
+Requires Node.js 24 LTS, minimum 24.11.0 (`>=24.11.0 <25`), and npm.
+Use a qualified patched Node 24.x for development; `.nvmrc` selects major 24
+with `nvm use` without changing the NVM default. Windows ia32 is unsupported.
+
 Install dependencies:
 
 ```bash

@@ -10,7 +10,7 @@ Reference demo: [Luna Argento](https://luna-argento.vercel.app) — jewelry temp
 
 | Item | Notes |
 |---|---|
-| Atelier-Kit repo | Operator machine with Node 18+ |
+| Atelier-Kit repo | Operator machine with Node.js 24 LTS (minimum 24.11.0, single supported major) |
 | Client intake | Fill [`client-intake.md`](../client-intake.md) during or after the call |
 | Template choice | See [`scaffold-templates.md`](../usage/scaffold-templates.md) |
 | GitHub + Vercel | Optional at setup; required before deploy |
@@ -263,7 +263,7 @@ For non-technical clients, ship the desktop app from `desktop/` after `npm run t
 | macOS | `.dmg` from `bundle/dmg/` |
 | Windows | `.msi` or NSIS `.exe` from `bundle/msi/` or `bundle/nsis/` |
 
-**Client machine must have:** Node.js 20+, npm, and `npm install` already run once in the site folder.
+**Client machine must have:** Node.js 24 LTS (minimum 24.11.0, single supported major), npm, and `npm install` already run once in the site folder.
 
 **First-time setup:**
 

@@ -1,9 +1,8 @@
 site:
-  tagline: A configurable showcase for handmade creations
-  language: it
-  notice: Demo content. Replace these items with your own creations.
+  name: "Atelier-Kit Demo"
+  tagline: "A configurable showcase for handmade creations"
+  language: "en"
+  notice: "Demo content. Replace these items with your own creations."
   footer_note: ""
   hero_intro: ""
   hero_signature: ""
-  header_title: ""
-  intro_title: ""

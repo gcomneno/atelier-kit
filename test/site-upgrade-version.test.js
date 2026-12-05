@@ -88,7 +88,7 @@ function makeClient(viteConfig) {
   fs.writeFileSync(path.join(clientRoot, 'config/site.yaml'), 'name: Test\n');
   fs.writeFileSync(
     path.join(clientRoot, 'package.json'),
-    `${JSON.stringify({ name: 'test-client', private: true, type: 'module', scripts: {} }, null, 2)}\n`
+    `${JSON.stringify({ name: 'test-client', private: true, type: 'module', engines: { node: '>=24.11.0 <25' }, scripts: {} }, null, 2)}\n`
   );
   if (viteConfig !== undefined) fs.writeFileSync(path.join(clientRoot, 'vite.config.js'), viteConfig);
   return clientRoot;

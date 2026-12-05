@@ -146,6 +146,10 @@ npm run site:scaffold -- ../artist-site --template artwork --force
 
 ## After scaffolding
 
+Fresh scaffolds inherit the Node 24 engine, exact Node 24 typings and lockfile,
+`.nvmrc` selecting 24, and explicit Vercel `nodejs24.x` runtime from the Kit.
+Use a qualified patched Node 24.x (minimum 24.11.0) before installing dependencies.
+
 The scaffold detects the source checkout version and generates a canonical, Git-trackable
 `.atelier-kit-version` file in the client. Atelier-Kit itself does not maintain that generated file.
 
@@ -182,6 +186,24 @@ npm run content:doctor -- --strict
 7. Publish or deploy only when the content is ready.
 
 ## Upgrading an existing client site
+
+The Node 24 baseline requires a separately reviewed migration for older consumers.
+Run the **current Kit's** upgrader from the Kit checkout:
+
+```bash
+node scripts/site-upgrade.js --target ../client-site --from . --dry-run
+```
+
+Historical consumer-local upgrade scripts predate this refusal and must not be
+used to cross the baseline. The current upgrader refuses before any writes
+(including with `--yes` or `--dry-run`) unless consumer `package.json` already
+declares exactly `engines.node: ">=24.11.0 <25"`. Missing, broader or differently
+written ranges require manual review; semver equivalence is not inferred.
+The separate migration must review the installed Node version, consumer-owned
+manifest/lockfile, `.nvmrc` and deployment configuration, including Vercel build
+Node 24.x and function runtime `nodejs24.x`. Ordinary upgrade does not migrate
+those requirements or replace consumer-owned configuration. Updating only the
+engine declaration is not a complete migration.
 
 When Atelier-Kit ships new studio features or fixes, sync framework code into a client folder without touching client content:
 

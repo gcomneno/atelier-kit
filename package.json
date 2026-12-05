@@ -29,7 +29,7 @@
     "@sveltejs/adapter-vercel": "6.3.5",
     "@sveltejs/kit": "^2.70.4",
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
-    "@types/node": "^26.1.0",
+    "@types/node": "24.19.4",
     "axe-core": "^4.12.1",
     "happy-dom": "21.0.4",
     "svelte": "^5.56.1",
@@ -47,5 +47,8 @@
   },
   "overrides": {
     "tar": "7.5.22"
+  },
+  "engines": {
+    "node": ">=24.11.0 <25"
   }
 }

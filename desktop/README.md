@@ -6,9 +6,12 @@ Hides the terminal for day-to-day maintenance: pick a site folder, start the dev
 
 ## Prerequisites
 
+Use a qualified patched Node 24.x. Desktop uses the installed Node runtime;
+it does not bundle Node. Windows ia32 is unsupported.
+
 ### All platforms
 
-- [Node.js](https://nodejs.org/) 20+ and npm (client site must have run `npm install` once)
+- [Node.js](https://nodejs.org/) 24 LTS only, minimum 24.11.0 (`>=24.11.0 <25`) and npm (client site must have run `npm install` once)
 - [Rust](https://rustup.rs/) stable (`rustup default stable`)
 
 ### Linux (Ubuntu / Debian)

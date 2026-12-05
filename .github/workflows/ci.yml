@@ -21,8 +21,16 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: Record toolchain versions
+        run: |
+          node --version
+          npm --version
+
       - name: Install dependencies
         run: npm ci
+
+      - name: Run canonical tests
+        run: npm test
 
       - name: Run SvelteKit checks
         run: npm run check
@@ -40,6 +48,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Record toolchain versions
+        run: |
+          node --version
+          npm --version
       - run: npm ci
       - name: Native Windows cross-spawn regression
         shell: pwsh

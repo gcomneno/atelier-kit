@@ -1532,6 +1532,26 @@ async function confirm(message) {
   return /^y(es)?$/i.test(answer.trim());
 }
 
+/**
+ * A baseline change needs a separately reviewed consumer migration. Do not
+ * rewrite consumer engines, lockfiles, .nvmrc or deployment configuration.
+ * Exact equality is deliberately bounded; arbitrary semver equivalence is not
+ * inferred by the ordinary upgrader.
+ * @param {string} kitRoot @param {string} clientRoot
+ */
+export function assertConsumerNodeBaseline(kitRoot, clientRoot) {
+  const kitPackage = JSON.parse(fs.readFileSync(path.join(kitRoot, 'package.json'), 'utf8'));
+  if (kitPackage.engines?.node !== '>=24.11.0 <25') return;
+  const clientPackage = JSON.parse(fs.readFileSync(path.join(clientRoot, 'package.json'), 'utf8'));
+  if (clientPackage.engines?.node !== kitPackage.engines.node) {
+    throw new Error(
+      'Node 24 baseline requires consumer engines.node ">=24.11.0 <25". ' +
+      'Ordinary upgrade refused before mutation. Arrange a separate manual review of ' +
+      'Node, dependencies/lockfile and Vercel runtime configuration; no automatic migration is provided.'
+    );
+  }
+}
+
 /** @param {{ readPreservedFile?: (filePath: string) => Buffer, transactionHooks?: any }} [integrationValidation] */
 export async function main(integrationValidation = {}) {
   /** @type {{ help?: true, from?: string, target?: string, yes?: boolean, dryRun?: boolean }} */
@@ -1570,6 +1590,8 @@ export async function main(integrationValidation = {}) {
     console.error('ERROR: Kit source and client site cannot be the same directory.');
     process.exit(1);
   }
+
+  assertConsumerNodeBaseline(kitRoot, clientRoot);
 
   for (const rel of [...UPGRADE_DIRS, 'vendor']) {
     const source = path.join(kitRoot, rel);

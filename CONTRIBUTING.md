@@ -31,6 +31,10 @@ Off-topic or low-effort issues may be closed without reply.
 
 ## Development setup
 
+Use Node.js 24 LTS only, minimum 24.11.0 (`>=24.11.0 <25`), and npm.
+Prefer a qualified patched Node 24.x; run `nvm use` if using NVM.
+This selects `.nvmrc` without changing your default. Windows ia32 is unsupported.
+
 ```bash
 git clone https://github.com/gcomneno/atelier-kit.git
 cd atelier-kit
@@ -43,6 +47,7 @@ npm run dev
 Run these before submitting:
 
 ```bash
+npm test
 npm run content:validate
 npm run check
 npm run build

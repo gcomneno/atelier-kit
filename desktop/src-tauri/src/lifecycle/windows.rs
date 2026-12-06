@@ -67,7 +67,16 @@ impl Job {
         check_limits(raw(&job.0))?;
         Ok(job)
     }
-    fn active(&self) -> io::Result<u32> { active(raw(&self.0)) }
+    fn active(&self) -> io::Result<u32> {
+        let mut accounting: JOBOBJECT_BASIC_ACCOUNTING_INFORMATION = unsafe { zeroed() };
+        ok(unsafe { QueryInformationJobObject(raw(&self.0), JobObjectBasicAccountingInformation,
+            &mut accounting as *mut _ as *mut c_void, size_of_val(&accounting) as u32, null_mut()) })?;
+        Ok(accounting.ActiveProcesses)
+    }
+    fn verify_supervisor(&self, process: &Process) -> io::Result<()> {
+        if !self.contains(raw(&process.handle))? || self.active()? != 1 { return Err(protocol()); }
+        Ok(())
+    }
     fn kill(&self) -> io::Result<()> {
         ok(unsafe { TerminateJobObject(raw(&self.0), 70) })
     }
@@ -76,12 +85,6 @@ impl Job {
         ok(unsafe { IsProcessInJob(process, raw(&self.0), &mut member) })?;
         Ok(member != 0)
     }
-}
-fn active(job: HANDLE) -> io::Result<u32> {
-    let mut accounting: JOBOBJECT_BASIC_ACCOUNTING_INFORMATION = unsafe { zeroed() };
-    ok(unsafe { QueryInformationJobObject(job, JobObjectBasicAccountingInformation,
-        &mut accounting as *mut _ as *mut c_void, size_of_val(&accounting) as u32, null_mut()) })?;
-    Ok(accounting.ActiveProcesses)
 }
 fn check_limits(job: HANDLE) -> io::Result<()> {
     let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { zeroed() };
@@ -371,9 +374,11 @@ impl WindowsOwnership {
         drop(child); // EOF must not be delayed by a parent copy of either child end
         // After successful creation *every* subsequent error returns ownership.
         // No process or job can be erased by reporting NotLaunched here.
-        let mut phase = "verify job membership";
+        let mut phase = "verify job membership and initial population";
         let handshake = (|| {
-            if !job.contains(raw(&supervisor.handle))? { return Err(protocol()); }
+            // Desktop alone has the authoritative job handle. No ACQUIRE (or
+            // later RUN) is authorized without explicit one-member accounting.
+            job.verify_supervisor(&supervisor)?;
             phase = "receive HELLO";
             let hello = parent.receive(Instant::now() + HANDSHAKE)?;
             if !hello.matches(Frame::new(HELLO, ticket, 0)) || hello.kind != HELLO || hello.value != 0 { return Err(protocol()); }
@@ -454,6 +459,18 @@ impl WindowsOwnership {
         loop {
             match control.job.active() {
                 Ok(0) => { control.channel.take(); return CleanupResult::Verified; }
+                Ok(1) if mode == Termination::Graceful => {
+                    match control.supervisor.exited() {
+                        Ok(false) => {
+                            // Only the supervisor remains: closing the private
+                            // channel releases its drain wait. Keep the sole job
+                            // handle and require a subsequent positive zero count.
+                            control.channel.take();
+                        }
+                        Ok(true) => {} // the last member is still a descendant
+                        Err(error) => return CleanupResult::Incomplete(Failure::Verification(error.to_string())),
+                    }
+                }
                 Err(error) => return CleanupResult::Incomplete(Failure::Verification(error.to_string())),
                 _ => {}
             }
@@ -604,8 +621,7 @@ fn inherited_channel(args: &[OsString]) -> io::Result<Channel> {
 // Startup-only exit codes. Runtime/control failures retain the existing code 70.
 const STARTUP_ARGUMENTS: i32 = 71;
 const STARTUP_CHANNEL: i32 = 72;
-const STARTUP_JOB_LIMITS: i32 = 73;
-const STARTUP_JOB_MEMBERS: i32 = 74;
+// 73/74 were implicit supervisor job checks; Desktop now verifies its explicit job.
 const STARTUP_CONSOLE: i32 = 75;
 const STARTUP_SITE: i32 = 76;
 const STARTUP_HELLO: i32 = 77;
@@ -618,10 +634,8 @@ fn supervisor_startup(args: &[OsString]) -> Result<(Channel, Frame, std::path::P
     let generation = number(2)?; let operation = number(3)?;
     let port = u16::try_from(number(4)?).map_err(|_| STARTUP_ARGUMENTS)?;
     let channel = inherited_channel(args).map_err(|_| STARTUP_CHANNEL)?;
-    // NULL queries the immediate job without opening/duplicating a handle.
-    // Thus Desktop loss still closes the last job handle even while we run.
-    check_limits(null_mut()).map_err(|_| STARTUP_JOB_LIMITS)?;
-    if active(null_mut()).map_err(|_| STARTUP_JOB_MEMBERS)? != 1 { return Err(STARTUP_JOB_MEMBERS); }
+    // Job policy, membership and accounting belong to Desktop's sole explicit
+    // handle. ACQUIRE remains required after HELLO; this process holds no job handle.
     private_console().map_err(|_| STARTUP_CONSOLE)?;
     let site = std::fs::canonicalize(Path::new(&args[5])).map_err(|_| STARTUP_SITE)?;
     if !site.is_dir() { return Err(STARTUP_SITE); }
@@ -643,11 +657,15 @@ fn supervisor_entry(args: &[OsString]) -> io::Result<i32> {
     let mut pending = Pending::default();
     let mut closing = false;
     loop {
-        if closing && active(null_mut())? == 1 { return Ok(0); }
         let frame = match pending.poll(&channel) {
             Ok(Some(frame)) => frame,
             Ok(None) => { std::thread::sleep(TICK); continue; }
-            Err(_) => {
+            Err(error) => {
+                // After TERM, Desktop keeps this channel open while descendants
+                // drain. Only an observed EOF releases the wait normally; Desktop
+                // still has to verify its job's final zero count. Malformed or
+                // timed-out frames retain the fail-closed error path below.
+                if closing && error.raw_os_error() == Some(ERROR_BROKEN_PIPE as i32) { return Ok(0); }
                 // No controlling job handle exists here. On EOF request only
                 // targeted grace; the retained Desktop capability forces cleanup,
                 // or Desktop loss itself triggers kill-on-last-job-handle-close.

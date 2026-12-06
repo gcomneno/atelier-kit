@@ -180,6 +180,103 @@ impl RawRun {
     }
 }
 
+// Hold another contained process without RUN or a duplicate job handle. Its
+// private channel controls when it exits, independently of console BREAK.
+fn held_supervisor(job: &Job, site: &Site) -> (Process, Channel) {
+    let (parent, child) = Channel::pair().unwrap();
+    let handles = [raw(&child.read), raw(&child.write)];
+    let args = [MODE.into(), "1".into(), "1".into(), free_port().to_string().into(), site.0.as_os_str().to_owned(),
+        (handles[0] as usize).to_string().into(), (handles[1] as usize).to_string().into()];
+    let process = create_process(&executable(), &args, &[raw(&job.0)], &handles).unwrap();
+    drop(child);
+    let hello = parent.receive(Instant::now() + HANDSHAKE).unwrap();
+    assert_eq!((hello.kind, hello.generation, hello.operation, hello.value), (HELLO, 1, 1, 0));
+    let response = parent.exchange(Frame { kind: ACQUIRE, ..hello }, Instant::now() + HANDSHAKE).unwrap();
+    assert_eq!((response.kind, response.value), (OWNED, 0));
+    (process, parent)
+}
+
+#[test]
+fn explicit_startup_accounting_rejects_nonmember_and_extra_members() {
+    let run = RawRun::new();
+    run.job.verify_supervisor(&run.process).unwrap();
+    let unrelated = Job::create().unwrap();
+    assert!(unrelated.verify_supervisor(&run.process).is_err());
+    let (extra, channel) = held_supervisor(&run.job, &run.site);
+    assert_eq!(run.job.active().unwrap(), 2);
+    assert!(run.job.verify_supervisor(&run.process).is_err());
+    assert!(run.site.records().is_empty());
+    drop(channel); until(|| extra.exited().unwrap());
+    until(|| run.job.active().unwrap() == 1);
+    run.job.verify_supervisor(&run.process).unwrap();
+    run.acquire();
+}
+
+#[test]
+fn term_waits_for_parent_drain_confirmation_without_implicit_accounting() {
+    let mut run = RawRun::new(); run.acquire();
+    let response = run.channel.as_ref().unwrap().exchange(
+        Frame { kind: TERM, operation: 2, value: SHORT.as_millis() as u64, ..run.hello }, Instant::now() + SHORT).unwrap();
+    assert_eq!((response.kind, response.value), (ACK, 0));
+    // Even with no launcher/descendants, only Desktop may finish the drain.
+    std::thread::sleep(SHORT);
+    assert!(!run.process.exited().unwrap());
+    assert_eq!(run.job.active().unwrap(), 1);
+    run.channel.take(); run.gone();
+    let mut code = 0;
+    ok(unsafe { GetExitCodeProcess(raw(&run.process.handle), &mut code) }).unwrap();
+    assert_eq!(code, 0);
+}
+
+#[test]
+fn parent_grace_waits_for_all_members_and_retains_same_job_for_graceful_retry() {
+    let mut run = Run::new("graceful"); run.start();
+    let (extra, channel, job_handle) = {
+        let c = run.owned().control.lock().unwrap();
+        let (extra, channel) = held_supervisor(&c.job, &run.site);
+        (extra, channel, raw(&c.job.0))
+    };
+    assert!(matches!(run.terminate(Termination::Graceful, SHORT), CleanupResult::Incomplete(_)));
+    assert!(run.site.marker("break-"));
+    until(|| run.owned().control.lock().unwrap().job.active().unwrap() == 2);
+    {
+        let c = run.owned().control.lock().unwrap();
+        assert_eq!(raw(&c.job.0), job_handle);
+        assert!(c.channel.is_some());
+        assert!(!c.supervisor.exited().unwrap());
+        assert!(!extra.exited().unwrap());
+    }
+    let ticket = run.next();
+    assert_eq!(run.owned().poll_readiness(ticket, &AtomicBool::new(false)),
+        ReadinessObservation::Failed(Failure::Startup("cleanup already requested".into())));
+    drop(channel); until(|| extra.exited().unwrap());
+    assert!(matches!(run.terminate(Termination::Graceful, Duration::from_secs(3)), CleanupResult::Verified));
+    let c = run.owned().control.lock().unwrap();
+    assert_eq!(raw(&c.job.0), job_handle);
+    assert_eq!(c.job.active().unwrap(), 0);
+    assert!(c.supervisor.exited().unwrap());
+    let mut code = 0;
+    ok(unsafe { GetExitCodeProcess(raw(&c.supervisor.handle), &mut code) }).unwrap();
+    assert_eq!(code, 0, "supervisor completed the parent-coordinated drain normally");
+}
+
+#[test]
+fn lone_remaining_member_after_supervisor_loss_is_not_cleanup_success() {
+    let mut run = Run::new("refuse");
+    let (extra, channel) = {
+        let c = run.owned().control.lock().unwrap();
+        let held = held_supervisor(&c.job, &run.site);
+        ok(unsafe { TerminateProcess(raw(&c.supervisor.handle), 71) }).unwrap();
+        until(|| c.supervisor.exited().unwrap() && c.job.active().unwrap() == 1);
+        held
+    };
+    assert!(matches!(run.terminate(Termination::Graceful, SHORT), CleanupResult::Incomplete(_)));
+    assert!(!extra.exited().unwrap());
+    assert_eq!(run.owned().control.lock().unwrap().job.active().unwrap(), 1);
+    drop(channel); until(|| extra.exited().unwrap());
+    run.force();
+}
+
 #[test]
 fn creation_time_containment_and_explicit_authorization() {
     let mut run = Run::new("refuse");

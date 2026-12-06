@@ -47,6 +47,7 @@ jobs:
           npx --prefix desktop tsc -p desktop/tsconfig.json
           node --test --test-concurrency=1 test/desktop-lifecycle-status.test.js
       - name: Build debug native Desktop with locked dependencies
+        id: debug-native-build
         timeout-minutes: 20
         run: cargo build --manifest-path desktop/src-tauri/Cargo.toml --locked --bin atelier-desktop
       - name: Linux core, actor and identity tests
@@ -81,3 +82,22 @@ jobs:
           $env:ATELIER_WINDOWS_SUPERVISOR_EXE = (Resolve-Path desktop/src-tauri/target/release/atelier-desktop.exe).Path
           cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked --release --lib lifecycle:: -- --test-threads=1 --nocapture
           if ($LASTEXITCODE -ne 0) { throw 'Native Windows release/private-console lifecycle qualification failed' }
+      - name: Windows targeted startup diagnostics
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.debug-native-build.outcome == 'success' }}
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $env:ATELIER_WINDOWS_SUPERVISOR_EXE = (Resolve-Path desktop/src-tauri/target/debug/atelier-desktop.exe).Path
+          $failedTests = @()
+          foreach ($test in @(
+            'creation_time_containment_and_explicit_authorization',
+            'failed_partial_initialization_releases_handles_and_no_process',
+            'incompatible_nested_ui_job_refuses_creation_without_fallback'
+          )) {
+            Write-Host "::group::$test"
+            cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked --lib "lifecycle::windows::tests::$test" -- --exact --test-threads=1 --nocapture
+            $testExitCode = $LASTEXITCODE
+            Write-Host "::endgroup::"
+            if ($testExitCode -ne 0) { $failedTests += "$test (exit $testExitCode)" }
+          }
+          if ($failedTests.Count -ne 0) { throw "Windows startup diagnostics failed: $($failedTests -join ', ')" }

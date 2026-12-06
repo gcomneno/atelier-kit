@@ -158,6 +158,13 @@ fn argv(arguments: &[OsString]) -> io::Result<Vec<u16>> {
 #[derive(Debug)]
 struct Process { handle: OwnedHandle, id: u32 }
 impl Process {
+    // Observations only: never wait for exit or infer authority from an exit code.
+    fn diagnostic(&self) -> String {
+        let state = self.exited();
+        let mut code = 0;
+        let exit_code = ok(unsafe { GetExitCodeProcess(raw(&self.handle), &mut code) }).map(|()| code);
+        format!("child_pid={} exited={state:?} exit_code={exit_code:?}", self.id)
+    }
     fn exited(&self) -> io::Result<bool> {
         match unsafe { WaitForSingleObject(raw(&self.handle), 0) } {
             WAIT_OBJECT_0 => Ok(true), WAIT_TIMEOUT => Ok(false), _ => Err(io::Error::last_os_error()),
@@ -364,15 +371,22 @@ impl WindowsOwnership {
         drop(child); // EOF must not be delayed by a parent copy of either child end
         // After successful creation *every* subsequent error returns ownership.
         // No process or job can be erased by reporting NotLaunched here.
+        let mut phase = "verify job membership";
         let handshake = (|| {
             if !job.contains(raw(&supervisor.handle))? { return Err(protocol()); }
+            phase = "receive HELLO";
             let hello = parent.receive(Instant::now() + HANDSHAKE)?;
             if !hello.matches(Frame::new(HELLO, ticket, 0)) || hello.kind != HELLO || hello.value != 0 { return Err(protocol()); }
+            phase = "ACQUIRE / receive OWNED";
             let response = parent.exchange(Frame::new(ACQUIRE, ticket, 0), Instant::now() + HANDSHAKE)?;
             if response.kind != OWNED || response.value != 0 { return Err(protocol()); }
             Ok(())
         })();
-        let startup_failure = handshake.err().map(|error: io::Error| Failure::Startup(error.to_string()));
+        let startup_failure = handshake.err().map(|error: io::Error| {
+            let diagnostic = format!("Windows supervisor handshake phase={phase}: {error}; {}", supervisor.diagnostic());
+            eprintln!("{diagnostic}");
+            Failure::Startup(diagnostic)
+        });
         // A failed exchange is never reused: a delayed reply cannot satisfy a later request.
         let channel = if startup_failure.is_none() { Some(parent) } else { None };
         Ok(Self { generation: ticket.generation, control: Mutex::new(Control {
@@ -587,24 +601,43 @@ fn inherited_channel(args: &[OsString]) -> io::Result<Channel> {
     non_inheritable(&channel.read)?; non_inheritable(&channel.write)?;
     Ok(channel)
 }
-fn supervisor_entry(args: &[OsString]) -> io::Result<i32> {
-    if args.len() != 8 { return Err(protocol()); }
-    let number = |i: usize| args[i].to_str().and_then(|v| v.parse::<u64>().ok()).filter(|v| *v > 0).ok_or_else(protocol);
+// Startup-only exit codes. Runtime/control failures retain the existing code 70.
+const STARTUP_ARGUMENTS: i32 = 71;
+const STARTUP_CHANNEL: i32 = 72;
+const STARTUP_JOB_LIMITS: i32 = 73;
+const STARTUP_JOB_MEMBERS: i32 = 74;
+const STARTUP_CONSOLE: i32 = 75;
+const STARTUP_SITE: i32 = 76;
+const STARTUP_HELLO: i32 = 77;
+const STARTUP_ACQUIRE: i32 = 78;
+const STARTUP_OWNED: i32 = 79;
+
+fn supervisor_startup(args: &[OsString]) -> Result<(Channel, Frame, std::path::PathBuf, u16), i32> {
+    if args.len() != 8 { return Err(STARTUP_ARGUMENTS); }
+    let number = |i: usize| args[i].to_str().and_then(|v| v.parse::<u64>().ok()).filter(|v| *v > 0).ok_or(STARTUP_ARGUMENTS);
     let generation = number(2)?; let operation = number(3)?;
-    let port = u16::try_from(number(4)?).map_err(|_| protocol())?;
-    let channel = inherited_channel(args)?;
+    let port = u16::try_from(number(4)?).map_err(|_| STARTUP_ARGUMENTS)?;
+    let channel = inherited_channel(args).map_err(|_| STARTUP_CHANNEL)?;
     // NULL queries the immediate job without opening/duplicating a handle.
     // Thus Desktop loss still closes the last job handle even while we run.
-    check_limits(null_mut())?;
-    if active(null_mut())? != 1 { return Err(protocol()); }
-    private_console()?;
-    let site = std::fs::canonicalize(Path::new(&args[5]))?;
-    if !site.is_dir() { return Err(protocol()); }
+    check_limits(null_mut()).map_err(|_| STARTUP_JOB_LIMITS)?;
+    if active(null_mut()).map_err(|_| STARTUP_JOB_MEMBERS)? != 1 { return Err(STARTUP_JOB_MEMBERS); }
+    private_console().map_err(|_| STARTUP_CONSOLE)?;
+    let site = std::fs::canonicalize(Path::new(&args[5])).map_err(|_| STARTUP_SITE)?;
+    if !site.is_dir() { return Err(STARTUP_SITE); }
     let hello = Frame { kind: HELLO, generation, operation, value: 0 };
-    channel.send(hello)?;
-    let acquire = channel.receive(Instant::now() + HANDSHAKE)?;
-    if !acquire.matches(hello) || acquire.kind != ACQUIRE || acquire.value != 0 { return Err(protocol()); }
-    channel.send(Frame { kind: OWNED, ..hello })?;
+    channel.send(hello).map_err(|_| STARTUP_HELLO)?;
+    let acquire = channel.receive(Instant::now() + HANDSHAKE).map_err(|_| STARTUP_ACQUIRE)?;
+    if !acquire.matches(hello) || acquire.kind != ACQUIRE || acquire.value != 0 { return Err(STARTUP_ACQUIRE); }
+    channel.send(Frame { kind: OWNED, ..hello }).map_err(|_| STARTUP_OWNED)?;
+    Ok((channel, hello, site, port))
+}
+fn supervisor_entry(args: &[OsString]) -> io::Result<i32> {
+    let (channel, hello, site, port) = match supervisor_startup(args) {
+        Ok(startup) => startup,
+        Err(code) => return Ok(code),
+    };
+    let Frame { generation, operation, .. } = hello;
     let mut launcher: Option<Process> = None;
     let mut last_operation = operation;
     let mut pending = Pending::default();

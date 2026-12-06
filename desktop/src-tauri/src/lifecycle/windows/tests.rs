@@ -123,7 +123,11 @@ impl Run {
         let mut core: Lifecycle<WindowsOwnership> = Lifecycle::default();
         let launch = ticket(&core.start(site.identity()).unwrap().1);
         let owned = WindowsOwnership::spawn_in(&executable(), &site.identity(), launch, free_port(), &[raw(&emergency.job.0)]).unwrap();
-        assert!(owned.control.lock().unwrap().startup_failure.is_none(), "native supervisor handshake required");
+        {
+            let control = owned.control.lock().unwrap();
+            eprintln!("supervisor creation=success handshake={:?}; {}", control.startup_failure, control.supervisor.diagnostic());
+            assert!(control.startup_failure.is_none(), "native supervisor handshake required: {:?}", control.startup_failure);
+        }
         Self { owned: Some(owned), emergency, site, next: Ticket { operation: launch.operation + 1, ..launch } }
     }
     fn owned(&self) -> &WindowsOwnership { self.owned.as_ref().unwrap() }
@@ -325,8 +329,11 @@ fn failed_partial_initialization_releases_handles_and_no_process() {
     let emergency = Emergency::new(); let site = Site::new("refuse");
     let ticket = Ticket { generation: Generation(1), operation: 1 };
     let before = handle_count();
-    for _ in 0..5 {
+    for iteration in 0..5 {
+        let iteration_before = handle_count();
         let result = WindowsOwnership::spawn_in(&site.0.join("missing.exe"), &site.identity(), ticket, free_port(), &[raw(&emergency.job.0)]);
+        let iteration_after = handle_count();
+        eprintln!("partial initialization iteration={iteration} baseline={before} handles_before={iteration_before} handles_after={iteration_after} creation={result:?}");
         assert!(result.is_err());
     }
     assert_eq!(emergency.job.active().unwrap(), 0);
@@ -364,6 +371,15 @@ fn incompatible_nested_ui_job_refuses_creation_without_fallback() {
         &limits as *const _ as *const c_void, size_of_val(&limits) as u32) }).unwrap();
     let result = WindowsOwnership::spawn_in(&executable(), &site.identity(),
         Ticket { generation: Generation(1), operation: 1 }, free_port(), &[raw(&emergency.job.0)]);
+    match &result {
+        Err(error) => eprintln!("nested UI job creation=failed error={error:?} handshake=not started"),
+        Ok(owned) => {
+            let control = owned.control.lock().unwrap();
+            eprintln!("nested UI job creation=success handshake={} startup_failure={:?}; {}",
+                if control.startup_failure.is_none() { "success" } else { "failed" },
+                control.startup_failure, control.supervisor.diagnostic());
+        }
+    }
     assert!(result.is_err(), "incompatible job hierarchy must not execute a supervisor");
     assert_eq!(emergency.job.active().unwrap(), 0); assert!(site.records().is_empty());
 }

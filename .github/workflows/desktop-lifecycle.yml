@@ -1,0 +1,83 @@
+name: Native Desktop lifecycle
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Deliberately no paths filter: shared core, Desktop, fixtures and workflow
+# changes must compile and exercise both real platform-specific implementations.
+jobs:
+  native-lifecycle:
+    name: Desktop lifecycle (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Record native toolchain
+        run: |
+          node --version
+          npm --version
+          rustc --version
+          cargo --version
+      - name: Install Linux Tauri prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
+      # Native windows-latest provides MSVC/Windows SDK. These headless tests do
+      # not launch a WebView; actual GUI/WebView2 qualification is DH-01E. Cargo
+      # compiles actual Windows code, never a Linux-only source approximation.
+      - name: Install Desktop frontend dependencies
+        run: npm ci --prefix desktop
+      - name: Check Desktop TypeScript and lifecycle feedback
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          npx --prefix desktop tsc -p desktop/tsconfig.json
+          node --test --test-concurrency=1 test/desktop-lifecycle-status.test.js
+      - name: Build debug native Desktop with locked dependencies
+        timeout-minutes: 20
+        run: cargo build --manifest-path desktop/src-tauri/Cargo.toml --locked --bin atelier-desktop
+      - name: Linux core, actor and identity tests
+        if: runner.os == 'Linux'
+        timeout-minutes: 3
+        run: |
+          cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked --lib lifecycle:: -- --test-threads=1
+      - name: Linux native supervisor and production integration
+        if: runner.os == 'Linux'
+        timeout-minutes: 4
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked --test linux_lifecycle -- --test-threads=1 --nocapture
+      - name: Windows core, actor and native Job Object qualification (debug)
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $env:ATELIER_WINDOWS_SUPERVISOR_EXE = (Resolve-Path desktop/src-tauri/target/debug/atelier-desktop.exe).Path
+          cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked --lib lifecycle:: -- --test-threads=1 --nocapture
+          if ($LASTEXITCODE -ne 0) { throw 'Native Windows debug lifecycle qualification failed' }
+      - name: Prepare release controller assets
+        if: runner.os == 'Windows'
+        run: npm run build --prefix desktop
+      - name: Build release Windows-subsystem supervisor
+        if: runner.os == 'Windows'
+        timeout-minutes: 25
+        run: cargo build --manifest-path desktop/src-tauri/Cargo.toml --locked --release --bin atelier-desktop
+      - name: Windows release private-console and production integration qualification
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $env:ATELIER_WINDOWS_SUPERVISOR_EXE = (Resolve-Path desktop/src-tauri/target/release/atelier-desktop.exe).Path
+          cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked --release --lib lifecycle:: -- --test-threads=1 --nocapture
+          if ($LASTEXITCODE -ne 0) { throw 'Native Windows release/private-console lifecycle qualification failed' }

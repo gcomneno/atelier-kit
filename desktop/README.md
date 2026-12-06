@@ -35,6 +35,18 @@ See [Tauri Linux prerequisites](https://v2.tauri.app/start/prerequisites/#linux)
 
 ### macOS
 
+macOS remains an advertised build/handoff target; DH-01 compatibility is currently
+**blocked**, with no approved support withdrawal. Static review found a generic
+ownership-type inference blocker in `manager::spawn`. Once corrected, the current
+unsupported-platform branch would still refuse server launch because macOS
+containment is unresolved. No native macOS build, package or GUI was qualified.
+The [platform assessment](../docs/architecture/desktop-lifecycle-core.md#macos-regression-and-operator-decision)
+records the required operator decision. Historical prerequisites and output paths
+remain below; they are not evidence of a usable current bundle.
+
+Standalone `npm run studio:launch` remains the documented local alternative; it
+requires a terminal and does not qualify or replace the macOS Desktop contract.
+
 ```bash
 xcode-select --install
 ```
@@ -83,7 +95,9 @@ npm run tauri build
 
 - `.msi` and `.exe` under `src-tauri/target/release/bundle/msi/` and `nsis/`
 
-Ship the bundle appropriate for the client OS during operator handoff.
+Ship the bundle appropriate for the client OS only after native qualification.
+These are documented output paths, not evidence that DH-01 production packages
+have been built or qualified. macOS handoff is blocked as described above.
 
 ## Client workflow
 
@@ -100,8 +114,10 @@ Ship the bundle appropriate for the client OS during operator handoff.
 Right-click the tray icon:
 
 - **Open site folder** — reveal project files in the file manager
+- **Open studio** — start or focus the Studio after owned HTTP readiness
 - **Open preview** — public site in browser
-- **Stop dev server** — stop `npm run dev`
+- **Stop dev server** — cancel startup or stop the entire owned server boundary
+- **Retry cleanup** — retry retained ownership after an unverified stop
 - **Quit**
 
 The last chosen site folder is remembered between sessions.
@@ -111,11 +127,42 @@ The last chosen site folder is remembered between sessions.
 Matches `scripts/studio-launch.js`:
 
 ```bash
-npm run dev -- --host 127.0.0.1 --port 5173
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 # env: ATELIER_STUDIO=1
 ```
 
 Validates `config/site.yaml` before starting.
+
+The [DH-01 lifecycle manager](../docs/architecture/desktop-lifecycle-core.md)
+serializes controller, tray, site replacement and application exit through one
+owner. Linux uses the private supervisor; Windows uses a creation-time Job Object
+and private console. Readiness requires native listener ownership and bounded
+HTTP checks. A responding foreign port is never adopted or terminated.
+
+The controller exposes idle, starting, running, stopping and cleanup-failed
+phases. Stop stays available during startup. Failed cleanup blocks starts,
+replacement and normal application exit; keep Desktop open and use **Retry
+cleanup**. Successful Stop requires verified whole-boundary cleanup. Normal
+Quit waits for that proof; after a failed Quit and successful retry, choose Quit
+again. Closing the final window follows the same cleanup gate, without hiding
+it. Closing one of multiple windows does not itself stop the server.
+
+Accepted Linux qualification includes 59 Rust unit tests, 26 native integration
+tests and three isolated GUI lifecycle cycles covering Stop/restart and site
+replacement. Restarting Studio reuses its window or creates one if closed; the
+window can remain visible after its server stops. Closing the controller leaves
+Studio open. Closing the remaining Studio window ended the isolated application
+session with status zero, but PID namespace teardown may mask residual cleanup:
+independent GUI Quit cleanup proof remains partial. An observed GTK widget
+diagnostic has no established root cause.
+
+Interactive tray qualification was not performed. Windows compilation, native
+debug/release execution and GUI qualification remain unverified; macOS has the
+compatibility blocker above. Production packaging and deployment qualification
+remain separate and unestablished. See the
+[lifecycle evidence](../docs/architecture/desktop-lifecycle-core.md#evidence-consolidation-and-compatibility-assessment--dh-01e5a)
+for accepted results, limits and remaining gates. Preview, picker, persistence
+and UX findings remain open for DH-02 through DH-05.
 
 ## Out of scope (v0.1.0)
 

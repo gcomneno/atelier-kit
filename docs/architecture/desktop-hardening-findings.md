@@ -1,9 +1,68 @@
-# Desktop hardening findings — SEC-NODE24
+# Desktop hardening findings — SEC-NODE24 and DH-01 qualification
 
-## Scope and evidence
+## Current DH-01 disposition — DH-01E.5A
 
-This dossier is the basis for dedicated hardening issue work, not a record of
-completed fixes or permission to broaden runtime authority. The Node decision
+As of 2026-12-06, issue [#380](https://github.com/gcomneno/atelier-kit/issues/380)
+remains open. Branch `fix/desktop-process-lifecycle` is based at
+`14687ed3255ec9c401b4169930e4cc1bbe871e00`; DH-01 changes remain uncommitted.
+The [lifecycle evidence and platform assessment](desktop-lifecycle-core.md#evidence-consolidation-and-compatibility-assessment--dh-01e5a)
+is the current source for qualification status. Earlier SEC-NODE24 observations
+below remain historical evidence, not descriptions of the corrected Linux path.
+This documentation pass reuses accepted results and reruns no automated suites.
+
+- **DSK-010: correction demonstrated on Linux; closure pending remaining
+  applicable gates.** Rust unit tests passed 59/59; Linux native integration
+  passed 26/26. Canonical `npm test` reported 1010 total, 1009 passed, zero
+  failures and one expected native Windows skip. Its eight frontend lifecycle
+  cases are included, not additional: **1094 distinct automated passes** in total.
+  Svelte check had zero errors/warnings; content validation, canonical production
+  build and Desktop TypeScript/Vite build passed. Node 24.22.1/npm 11.19.1 were
+  used; final regression qualification installed no dependencies and deployed
+  nothing.
+- Isolated Linux GUI qualification passed three cycles, Site A start/verified
+  Stop/restart and replacement of running A with independent Site B. Independent
+  inspection found no residual A processes, confirmed B's listener ownership,
+  and found zero fixture processes after B Stop. Desktop and port 1420 survived.
+  Fixtures and a dedicated Desktop profile ran in Bubblewrap network/PID
+  namespaces with loopback only; the canonical repository was read-only and its
+  content/inventory fingerprint was verified unchanged.
+- **Application shutdown remains PARTIAL.** Closing the controller left Studio
+  open; closing the remaining Studio window ended the isolated application
+  session with status zero. PID namespace teardown may mask residual cleanup;
+  this is not independent GUI Quit cleanup proof. The accepted native cleanup
+  evidence remains separately valid. **System tray qualification: NOT_TESTED.**
+- Windows containment and native debug/release tests are implemented, but native
+  compilation/execution and interactive GUI qualification remain unverified.
+  Static review confirms the proposed CI selectors include Linux integration,
+  Windows native cases and the release executable's private-console contract;
+  no Actions result is claimed. CI has no macOS build/packaging coverage.
+- **macOS compatibility is BLOCKED.** Baseline docs advertise macOS Desktop
+  build/handoff; baseline code attempted generic npm launch. Current macOS cfg
+  leaves `spawn_with<B: Boundary>` without an inferred ownership type, a static
+  compilation blocker. After that is corrected, explicit server-launch refusal
+  would still remove the advertised Desktop workflow. Native compilation and
+  packaging have not been tested; Tauri bundle configuration is unchanged.
+  An operator must approve separately scoped safe macOS implementation and
+  qualification, or an explicit support-contract revision. Neither support
+  withdrawal nor an unsafe fallback is authorized by this consolidation.
+
+Four Vite `ERR_CLOSED_SERVER` messages occurred during the passing canonical
+suite, without established DH-01 causality. Existing Sharp/Vercel dependency
+tracing warnings remain. An initial incorrect content-validation script name
+was corrected and validation passed; no product defect resulted. Production
+packaging and deployment qualification remain separate and unestablished.
+
+DSK-007/008/009 remain open for DH-02, DSK-001–004 for DH-03, and DSK-005/006 plus
+NODE24-IQ-001/002 for DH-04. Remaining complete-workflow qualification stays in
+DH-05. DSK-011 remains dismissed. A ready lifecycle PR is **BLOCKED** by the
+macOS contract break and remaining Windows, independent GUI shutdown and tray
+gates; this pass does not create a PR or change the issue.
+
+## Historical SEC-NODE24 scope and evidence
+
+This original dossier is the basis for dedicated hardening issue work, not
+permission to broaden runtime authority. The current correction evidence is
+recorded above. The Node decision
 and consolidated qualification are in [ADR 0012](adr-0012-node24-runtime-baseline.md).
 Local/Desktop authoring boundaries remain those of
 [ADR 0007](adr-0007-production-safe-studio-desktop.md) and current runtime
@@ -44,15 +103,16 @@ warnings remain. Production deployment qualification is **NOT_ESTABLISHED**.
 
 | Priority | Findings | Required disposition |
 | --- | --- | --- |
-| P1 | DSK-010 | Correct process ownership, full lifecycle handling and truthful stop feedback |
+| P1 | DSK-010 | Correction demonstrated on Linux; closure pending remaining applicable gates |
 | P1 | DSK-007, DSK-008 | Diagnose and restore both preview entry points; use DSK-009 only as a hypothesis |
 | P2 | DSK-001–005 | Correct confirmed state, error, path and feedback defects |
 | P2 | DSK-006, NODE24-IQ-001/002 | Bounded UX follow-up; preserve the distinction between improvement and defect |
 | Separate review | Giada UI adoption | Inventory actual usage and artifact evidence before proposing architecture changes |
 | Closed/dismissed | DSK-011 | Record operator-caused restart conflict; no product fix assigned |
 
-Acceptance criteria below are proposed gates for future fixes, not claims that
-checks have run. Use a disposable client site as required under test isolation.
+Acceptance criteria below define finding closure; they are not claims that every
+check has run. The current DH-01 evidence above records completed and remaining
+gates. Use a disposable client site as required under test isolation.
 Record OS, runtime/toolchain, source revision, reproduction steps and outcomes
 for every future acceptance run. Keep Linux and Windows results separate.
 
@@ -112,10 +172,12 @@ the previous selection. Cancellation remains a separate outcome.
 
 ### DSK-004 — Current server stopped before preference persistence
 
-**Evidence:** static confirmation in
-[`pick_site_folder`](../../desktop/src-tauri/src/lib.rs). On a changed path,
-`stop_dev_server_state` executes before fallible `save_site_path`. A persistence
-error can leave the old site selected but its server already stopped.
+**Evidence:** original static confirmation in baseline `pick_site_folder`:
+`stop_dev_server_state` executed before fallible `save_site_path`. Current DH-01
+[`manager.rs`](../../desktop/src-tauri/src/lifecycle/manager.rs) preserves that
+ordering: verified cleanup precedes the persistence callback and selection
+update. A persistence error retains the old selection but does not restore its
+stopped server. DH-01 lifecycle qualification does not close this DH-03 finding.
 
 **Severity / disposition:** medium; confirmed defect, open P2.
 
@@ -151,6 +213,14 @@ a distinct `studio` webview in addition to the `main` controller.
 
 **Severity / disposition:** low; P2 UX improvement opportunity, not a functional
 defect. No window-topology migration is decided here.
+
+**DH-01E observation:** Studio restart reuses the existing window or creates one
+if previously closed. Studio can stay visible after its server stops; closing
+the controller leaves Studio open. Closing the remaining window ended the
+isolated application session with status zero, with the shutdown-proof limit
+recorded above. GTK also emitted `gtk_widget_get_scale_factor: assertion
+'GTK_IS_WIDGET (widget)' failed`. No root cause, causal connection or redesign
+is established by these observations; the DH-04 review remains open.
 
 **Corrective scope:** review whether clearer roles, focus behavior or navigation
 would improve the two-window workflow before choosing any larger redesign.
@@ -221,22 +291,26 @@ confirmed cause to DSK-007/008 rather than counting a third preview defect.
 
 ### DSK-010 — Incomplete server termination and inaccurate stopped status
 
-**Evidence:** high-confidence interactive confirmation from process-tree,
-listening-socket and HTTP observations. Stop reported success while the Vite
+**Original SEC-NODE24 evidence:** high-confidence interactive confirmation from
+process-tree, listening-socket and HTTP observations. Stop reported success while the Vite
 descendant remained listening on port 5173; a direct HTTP probe returned 200
 after the reported stop. Identity-verified residual processes were terminated
 with targeted SIGTERM. A second residual server was subsequently cleaned up.
 
-Static context: [`stop_dev_server_state`](../../desktop/src-tauri/src/lib.rs)
-kills/waits for the stored direct `Child`, discards errors and clears ownership
-state. `build_status` probes a listening port, while the
-[frontend](../../desktop/src/main.ts) announces “Dev server stopped” after the
-command resolves. This explains the need to inspect descendant ownership and
-status semantics; a complete causal chain has not been demonstrated.
+Original static context at the SEC-NODE24 baseline: `stop_dev_server_state`
+killed/waited for the stored direct `Child`, discarded errors and cleared
+ownership state. `build_status` probed a listening port, while the frontend
+announced “Dev server stopped” after the command resolved. DH-01 replaces those
+paths with the [serialized lifecycle manager](desktop-lifecycle-core.md), native
+ownership and verified cleanup; the original observation is retained as history.
 
-**Severity / disposition:** **high**, confirmed defect, open **P1**. A local
-Studio server can outlive the lifecycle the operator believes ended. This does
-not itself demonstrate external exposure or a Node 24 regression.
+**Severity / disposition:** **high**, confirmed defect, **P1**; **correction
+demonstrated on Linux, closure pending remaining applicable gates**. Accepted
+59/59 Rust, 26/26 Linux native tests and isolated GUI Stop/restart/replacement
+evidence support that correction. Windows native debug/release and GUI,
+independent GUI application-shutdown cleanup, tray qualification and the macOS
+compatibility resolution remain outstanding. No external exposure or Node 24
+regression is established by the original failure or subsequent correction.
 
 **Corrective scope:** explicitly own the launched server and its descendants
 across startup, readiness failure, stop, site switch and application exit.
@@ -378,11 +452,16 @@ by this incident alone.
 
 ## Residual blockers and closure evidence
 
-P1 preview and lifecycle findings remain open, followed by P2 confirmed defects
-and UX review. Complete Desktop qualification requires new acceptance evidence,
-including actual Windows Desktop operation. Native Windows PR CI and isolated
-Vercel packaging qualification are pending; actual external deployment is
-unverified. Neither local qualification nor this dossier closes those gates.
+P1 preview findings remain open; DSK-010 has correction demonstrated on Linux
+with closure pending the applicable gates recorded above. P2 confirmed defects
+and UX review remain open for their existing phases. Complete Desktop
+qualification requires the outstanding acceptance evidence, including actual
+Windows Desktop operation, independent GUI shutdown cleanup and tray behavior.
+The macOS compilation/runtime compatibility break requires an explicit operator
+decision and separately authorized resolution before ready-PR status. Native
+Windows PR CI, production packaging and isolated Vercel packaging qualification
+are pending; actual external deployment is unverified. Neither local Linux
+success nor this dossier closes those gates.
 
 Future issue closure must link each finding to its correction/decision and
 measured acceptance evidence, keep DSK-009 as a hypothesis until resolved, retain

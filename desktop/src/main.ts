@@ -1,15 +1,12 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { newerStatus, lifecycleControls, stoppedFeedback } from "./lifecycle-status";
+import type { DesktopStatus } from "./lifecycle-status";
 
 const NOT_TAURI_MESSAGE =
   "Open Atelier Desktop as a native app, not in the browser: cd desktop && npm run tauri dev";
 
-interface DesktopStatus {
-  site_path: string | null;
-  site_valid: boolean;
-  server_running: boolean;
-  studio_url: string;
-  preview_url: string;
-}
+let currentStatus: DesktopStatus | null = null;
 
 const sitePathEl = document.querySelector("#site-path") as HTMLElement;
 const serverStatusEl = document.querySelector("#server-status") as HTMLElement;
@@ -31,15 +28,27 @@ function clearMessage() {
   messageEl.classList.remove("error");
 }
 
-function applyStatus(status: DesktopStatus) {
+function renderStatus(status: DesktopStatus) {
   sitePathEl.textContent = status.site_path ?? "—";
-  serverStatusEl.textContent = status.server_running ? "running" : "stopped";
-  serverStatusEl.classList.toggle("running", status.server_running);
+  serverStatusEl.textContent = status.phase.replace("_", " ") + (status.closing ? " · closing" : "");
+  serverStatusEl.classList.toggle("running", status.phase === "running");
+  const controls = lifecycleControls(status);
+  startStudioBtn.disabled = !controls.start || startStudioBtn.dataset.busy === "true";
+  openPreviewBtn.disabled = !controls.start || openPreviewBtn.dataset.busy === "true";
+  pickFolderBtn.disabled = !controls.replace || pickFolderBtn.dataset.busy === "true";
+  stopServerBtn.disabled = !controls.stop || stopServerBtn.dataset.busy === "true";
+  stopServerBtn.textContent = controls.retry ? "Retry cleanup" : "Stop dev server";
+}
 
-  const canStart = Boolean(status.site_valid);
-  startStudioBtn.disabled = !canStart;
-  openPreviewBtn.disabled = !canStart;
-  stopServerBtn.disabled = !status.server_running;
+function applyStatus(status: DesktopStatus): boolean {
+  const next = newerStatus(currentStatus, status);
+  if (next !== status) return false;
+  currentStatus = next;
+  renderStatus(next);
+  if (next.phase === "cleanup_failed") {
+    showMessage(`Cleanup unverified: ${next.cleanup_error ?? "ownership unavailable"}. Keep Desktop open and retry cleanup.`, true);
+  }
+  return true;
 }
 
 async function refreshStatus() {
@@ -59,10 +68,10 @@ async function withBusy(button: HTMLButtonElement, action: () => Promise<void>) 
   try {
     await action();
   } finally {
-    button.disabled = false;
     button.dataset.busy = "";
     button.textContent = label;
-    await refreshStatus();
+    if (currentStatus) renderStatus(currentStatus);
+    await refreshStatus().catch((error) => showMessage(String(error), true));
   }
 }
 
@@ -94,8 +103,10 @@ startStudioBtn.addEventListener("click", () => {
     startStudioBtn.textContent = "Starting…";
 
     try {
-      await invoke<DesktopStatus>("start_studio");
-      showMessage("Studio opened. Edit your site in the new window.");
+      const status = await invoke<DesktopStatus>("start_studio");
+      if (applyStatus(status) && status.phase === "running") {
+        showMessage("Studio opened. Edit your site in the new window.");
+      }
     } catch (error) {
       showMessage(String(error), true);
     }
@@ -120,8 +131,12 @@ stopServerBtn.addEventListener("click", () => {
     clearMessage();
 
     try {
-      await invoke<DesktopStatus>("stop_studio");
-      showMessage("Dev server stopped.");
+      const command = currentStatus?.phase === "cleanup_failed" ? "retry_cleanup" : "stop_studio";
+      const status = await invoke<DesktopStatus>(command);
+      if (applyStatus(status)) {
+        const feedback = stoppedFeedback(status, currentStatus);
+        if (feedback) showMessage(feedback);
+      }
     } catch (error) {
       showMessage(String(error), true);
     }
@@ -138,7 +153,11 @@ window.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  refreshStatus().catch((error) => {
-    showMessage(String(error), true);
-  });
+  Promise.all([
+    listen<DesktopStatus>("lifecycle-status", ({ payload }) => applyStatus(payload)),
+    listen<string>("lifecycle-error", ({ payload }) => showMessage(payload, true)),
+  ]).then(() => refreshStatus()).catch((error) => showMessage(String(error), true));
+  window.setInterval(() => {
+    refreshStatus().catch((error) => showMessage(String(error), true));
+  }, 1000);
 });

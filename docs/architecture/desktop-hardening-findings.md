@@ -1,6 +1,39 @@
 # Desktop hardening findings — SEC-NODE24
 
-## Scope and evidence
+## DH-01-LINUX disposition — 2026-12-06
+
+P0 is Visitor and standalone Studio; P1 is Desktop Linux; P2 Desktop Windows hardening is suspended; P3 Desktop macOS hardening is backlog. Windows and macOS are not lifecycle-qualified. Prefer standalone Studio (`npm run studio:launch`) for operator handoff while Desktop qualification remains incomplete.
+
+DSK-010 is **corrected on Linux within the qualified scope**. The
+[fresh qualification and superseding closure decision](desktop-lifecycle-core.md#fresh-linux-qualification-and-superseding-closure-decision--2026-12-06)
+record 59 lifecycle Rust tests and 26 native Linux integration tests passed, with
+zero failures; canonical `npm test`, static check, content validation, application
+build, Desktop frontend build and native Tauri debug build all PASS. No fresh
+canonical npm test count is asserted.
+
+Desktop startup, Studio startup with disposable `site-a`, and final-window
+shutdown PASS on the real Linux host, without PID namespace isolation, Ctrl+C,
+manual process termination or explicit Stop dev server. Desktop exited 0; the
+fixture cwd scan found zero residual processes and port 5173 had no listeners.
+These observations do not establish exhaustive process enumeration or universal
+descendant containment; documented native authority limitations remain.
+
+**Superseding closure decision:** the DH-01-LINUX delivery documentation gate is
+**PASS**. The operator explicitly approved delivery without completed interactive
+tray qualification: tray visibility and tray actions remain **NOT_VERIFIED**.
+This supersedes the earlier pending shutdown/tray delivery gate, without marking
+untested interactive scenarios PASS. Sharp tracing warnings remain deferred to
+Vercel packaging qualification; the AppIndicator deprecation warning remains;
+the default-window sizing defect remains deferred.
+
+Windows and macOS retain baseline direct-child cleanup/TCP readiness. Windows
+experimental qualification remains suspended at **69 passed, 27 failed, 1 ignored**;
+Windows release qualification is incomplete and macOS remains backlog. PR #381
+and its source branch remain untouched. Earlier findings and
+[source-work results](desktop-lifecycle-core.md#historical-linux-qualification-from-the-source-work)
+below are historical evidence, not fresh qualification or a mandate for broader work.
+
+## Historical SEC-NODE24 scope and evidence
 
 This dossier is the basis for dedicated hardening issue work, not a record of
 completed fixes or permission to broaden runtime authority. The Node decision
@@ -44,7 +77,7 @@ warnings remain. Production deployment qualification is **NOT_ESTABLISHED**.
 
 | Priority | Findings | Required disposition |
 | --- | --- | --- |
-| P1 | DSK-010 | Correct process ownership, full lifecycle handling and truthful stop feedback |
+| P1 (historical) | DSK-010 | Corrected on Linux within qualified scope by the superseding decision above; Windows qualification incomplete |
 | P1 | DSK-007, DSK-008 | Diagnose and restore both preview entry points; use DSK-009 only as a hypothesis |
 | P2 | DSK-001–005 | Correct confirmed state, error, path and feedback defects |
 | P2 | DSK-006, NODE24-IQ-001/002 | Bounded UX follow-up; preserve the distinction between improvement and defect |
@@ -234,7 +267,7 @@ state. `build_status` probes a listening port, while the
 command resolves. This explains the need to inspect descendant ownership and
 status semantics; a complete causal chain has not been demonstrated.
 
-**Severity / disposition:** **high**, confirmed defect, open **P1**. A local
+**Historical severity / disposition:** **high**, confirmed defect, formerly open **P1**; now corrected on Linux within the qualified scope by the superseding decision above. Windows release qualification remains incomplete. A local
 Studio server can outlive the lifecycle the operator believes ended. This does
 not itself demonstrate external exposure or a Node 24 regression.
 
@@ -246,7 +279,8 @@ port-based or executable-name termination; unrelated processes must survive.
 Choose platform-specific ownership mechanisms only after inspecting the actual
 Linux and Windows spawn chains.
 
-**Measurable acceptance, required independently on Linux and native Windows:**
+**Historical proposed acceptance, kept for traceability:** the superseding Linux closure above does not claim every interactive scenario below passed. Native Windows qualification remains incomplete.
+
 
 1. Record launcher PID, descendant identities, owned listener and selected site
    before stopping. After controller stop and tray stop, all owned descendants
@@ -378,7 +412,7 @@ by this incident alone.
 
 ## Residual blockers and closure evidence
 
-P1 preview and lifecycle findings remain open, followed by P2 confirmed defects
+P1 preview findings remain open; DSK-010 is corrected on Linux within the qualified scope under the superseding closure above, with Windows qualification incomplete. These are followed by P2 confirmed defects
 and UX review. Complete Desktop qualification requires new acceptance evidence,
 including actual Windows Desktop operation. Native Windows PR CI and isolated
 Vercel packaging qualification are pending; actual external deployment is

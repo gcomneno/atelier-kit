@@ -4,9 +4,11 @@ The local studio is Atelier-Kit Level 3 authoring.
 
 It provides a browser UI for editing file-based site content without opening YAML files manually.
 
-## Recommended access — Atelier Desktop (clients)
+## Recommended access — standalone Studio
 
-For non-technical clients, **Atelier Desktop** is the primary authoring path (ADR 0007). The live site stays read-only; editing happens on the client machine only.
+Prefer `npm run studio:launch` for current operator handoff. P0 is Visitor and standalone Studio; P1 is Desktop Linux; P2 Desktop Windows hardening is suspended; P3 Desktop macOS hardening is backlog. Windows and macOS are not lifecycle-qualified. Prefer standalone Studio (`npm run studio:launch`) for operator handoff while Desktop qualification remains incomplete. See the [superseding ADR 0007 decision](../architecture/adr-0007-production-safe-studio-desktop.md#superseding-product-priority-decision--2026-12-06). The live site stays read-only; editing happens on the client machine only.
+
+The Desktop workflow below remains available subject to platform qualification; Linux independent shutdown/tray qualification is pending. Windows and macOS retain direct-child cleanup and TCP readiness limitations.
 
 1. Operator scaffolds the site and runs `npm install` once.
 2. Client installs **Atelier Desktop** (see [`desktop/README.md`](../../desktop/README.md)).
@@ -253,7 +255,7 @@ The Studio language selector changes presentation/configured language only. It d
 
 The studio is **local authoring only**. Follow these rules:
 
-1. **Clients:** use **Atelier Desktop** (see [`desktop/README.md`](../../desktop/README.md)) — no terminal required after handoff.
+1. **Clients:** use standalone Studio (`npm run studio:launch`) with operator assistance; Desktop remains subject to platform qualification (see [`desktop/README.md`](../../desktop/README.md)).
 2. **Operators:** start with `npm run studio:launch` from the client site folder.
 3. Bind to localhost only — do not expose the dev server on your network.
 4. `/studio` write routes are disabled in ordinary visitor production builds.

@@ -6,6 +6,12 @@ Part of epic [#43](https://github.com/gcomneno/atelier-kit/issues/43). Complemen
 
 Reference demo: [Luna Argento](https://luna-argento.vercel.app) — jewelry template, Italian copy, live Vercel deploy.
 
+## Current authoring recommendation
+
+P0 is Visitor and standalone Studio; P1 is Desktop Linux; P2 Desktop Windows hardening is suspended; P3 Desktop macOS hardening is backlog. Windows and macOS are not lifecycle-qualified. Prefer standalone Studio (`npm run studio:launch`) for operator handoff while Desktop qualification remains incomplete.
+
+The [superseding ADR 0007 decision](../architecture/adr-0007-production-safe-studio-desktop.md#superseding-product-priority-decision--2026-12-06) replaces the cross-platform primary Desktop handoff recommendation. Linux independent interactive shutdown/tray qualification remains pending. Windows evidence is **69 passed, 27 failed, 1 ignored**, with release qualification incomplete. Windows/macOS retain baseline direct-child cleanup and TCP readiness limitations. Bundle paths and optional Desktop instructions below are tooling references, not qualification claims.
+
 ## Before you start
 
 | Item | Notes |
@@ -246,8 +252,8 @@ Use this agenda with the client.
 Tell the client:
 
 1. Open the site folder on their computer.
-2. **Option A — Atelier Desktop (recommended):** open Atelier Desktop, choose the site folder, click **Open studio**.
-3. **Option B — Terminal:** run `npm run studio:launch`.
+2. **Optional Desktop (subject to platform qualification):** open Atelier Desktop, choose the site folder, click **Open studio**.
+3. **Recommended — standalone Studio:** run `npm run studio:launch`.
 4. Edit in the browser; save writes to project files.
 5. When ready to go online, use **Metti online** on `/studio/readiness` inside the studio (or run `npm run publish -- --deploy`).
 
@@ -255,7 +261,7 @@ Studio is **local only** — never exposed on the live site. Security model: [AD
 
 ### 5.5 Atelier Desktop handoff
 
-For non-technical clients, ship the desktop app from `desktop/` after `npm run tauri build`:
+Prefer standalone Studio with operator assistance. For a separately qualified Desktop delivery, the build command is `npm run tauri build` in `desktop/`:
 
 | OS | Bundle to ship |
 |---|---|
@@ -286,13 +292,13 @@ Send this to the client after the call.
 
 ## Edit content on your computer
 
-**With Atelier Desktop (no terminal):**
+**Optional Atelier Desktop (only when separately qualified by the operator):**
 
 1. Open Atelier Desktop.
 2. Choose your site folder.
 3. Click **Open studio**.
 
-**Or with the terminal:**
+**Recommended standalone Studio:**
 
 1. Open the project folder.
 2. Run: npm run studio:launch

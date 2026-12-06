@@ -1,15 +1,24 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { newerStatus, lifecycleControls, stoppedFeedback } from "./lifecycle-status";
+import type { DesktopStatus as LifecycleStatus } from "./lifecycle-status";
+import { selectBackendProtocol } from "./backend-protocol";
+import type { BackendProtocol } from "./backend-protocol";
 
-const NOT_TAURI_MESSAGE =
-  "Open Atelier Desktop as a native app, not in the browser: cd desktop && npm run tauri dev";
-
-interface DesktopStatus {
+interface BaselineStatus {
   site_path: string | null;
   site_valid: boolean;
   server_running: boolean;
   studio_url: string;
   preview_url: string;
 }
+type DesktopStatus = BaselineStatus | LifecycleStatus;
+let backendProtocol: BackendProtocol | null = null;
+
+const NOT_TAURI_MESSAGE =
+  "Open Atelier Desktop as a native app, not in the browser: cd desktop && npm run tauri dev";
+
+let currentStatus: LifecycleStatus | null = null;
 
 const sitePathEl = document.querySelector("#site-path") as HTMLElement;
 const serverStatusEl = document.querySelector("#server-status") as HTMLElement;
@@ -31,15 +40,39 @@ function clearMessage() {
   messageEl.classList.remove("error");
 }
 
-function applyStatus(status: DesktopStatus) {
+function renderStatus(status: LifecycleStatus) {
   sitePathEl.textContent = status.site_path ?? "—";
-  serverStatusEl.textContent = status.server_running ? "running" : "stopped";
-  serverStatusEl.classList.toggle("running", status.server_running);
+  serverStatusEl.textContent = status.phase.replace("_", " ") + (status.closing ? " · closing" : "");
+  serverStatusEl.classList.toggle("running", status.phase === "running");
+  const controls = lifecycleControls(status);
+  startStudioBtn.disabled = !controls.start || startStudioBtn.dataset.busy === "true";
+  openPreviewBtn.disabled = !controls.start || openPreviewBtn.dataset.busy === "true";
+  pickFolderBtn.disabled = !controls.replace || pickFolderBtn.dataset.busy === "true";
+  stopServerBtn.disabled = !controls.stop || stopServerBtn.dataset.busy === "true";
+  stopServerBtn.textContent = controls.retry ? "Retry cleanup" : "Stop dev server";
+}
 
-  const canStart = Boolean(status.site_valid);
-  startStudioBtn.disabled = !canStart;
-  openPreviewBtn.disabled = !canStart;
-  stopServerBtn.disabled = !status.server_running;
+function applyStatus(status: DesktopStatus): boolean {
+  if (backendProtocol === "baseline-v1") {
+    sitePathEl.textContent = status.site_path ?? "—";
+    serverStatusEl.textContent = status.server_running ? "running" : "stopped";
+    serverStatusEl.classList.toggle("running", status.server_running);
+    startStudioBtn.disabled = !status.site_valid;
+    openPreviewBtn.disabled = !status.site_valid;
+    stopServerBtn.disabled = !status.server_running;
+    return true;
+  }
+  if (backendProtocol !== "linux-lifecycle-v1" || !("phase" in status)) {
+    throw new Error("Desktop backend protocol mismatch.");
+  }
+  const next = newerStatus(currentStatus, status);
+  if (next !== status) return false;
+  currentStatus = next;
+  renderStatus(next);
+  if (next.phase === "cleanup_failed") {
+    showMessage(`Cleanup unverified: ${next.cleanup_error ?? "ownership unavailable"}. Keep Desktop open and retry cleanup.`, true);
+  }
+  return true;
 }
 
 async function refreshStatus() {
@@ -52,6 +85,10 @@ async function refreshStatus() {
 }
 
 async function withBusy(button: HTMLButtonElement, action: () => Promise<void>) {
+  if (!backendProtocol) {
+    showMessage("Desktop backend protocol unavailable.", true);
+    return;
+  }
   const label = button.textContent ?? "";
   button.disabled = true;
   button.dataset.busy = "true";
@@ -59,10 +96,12 @@ async function withBusy(button: HTMLButtonElement, action: () => Promise<void>) 
   try {
     await action();
   } finally {
-    button.disabled = false;
     button.dataset.busy = "";
     button.textContent = label;
-    await refreshStatus();
+    if (backendProtocol === "baseline-v1") button.disabled = false;
+    if (currentStatus) renderStatus(currentStatus);
+    if (backendProtocol === "baseline-v1") await refreshStatus();
+    else await refreshStatus().catch((error) => showMessage(String(error), true));
   }
 }
 
@@ -94,8 +133,10 @@ startStudioBtn.addEventListener("click", () => {
     startStudioBtn.textContent = "Starting…";
 
     try {
-      await invoke<DesktopStatus>("start_studio");
-      showMessage("Studio opened. Edit your site in the new window.");
+      const status = await invoke<DesktopStatus>("start_studio");
+      if (backendProtocol === "baseline-v1" || (applyStatus(status) && "phase" in status && status.phase === "running")) {
+        showMessage("Studio opened. Edit your site in the new window.");
+      }
     } catch (error) {
       showMessage(String(error), true);
     }
@@ -120,8 +161,14 @@ stopServerBtn.addEventListener("click", () => {
     clearMessage();
 
     try {
-      await invoke<DesktopStatus>("stop_studio");
-      showMessage("Dev server stopped.");
+      const command = currentStatus?.phase === "cleanup_failed" ? "retry_cleanup" : "stop_studio";
+      const status = await invoke<DesktopStatus>(command);
+      if (backendProtocol === "baseline-v1") {
+        showMessage("Dev server stopped.");
+      } else if (applyStatus(status)) {
+        const feedback = stoppedFeedback(status as LifecycleStatus, currentStatus);
+        if (feedback) showMessage(feedback);
+      }
     } catch (error) {
       showMessage(String(error), true);
     }
@@ -138,7 +185,20 @@ window.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  refreshStatus().catch((error) => {
-    showMessage(String(error), true);
-  });
+  // Backend authority comes from the compiled Rust backend, never browser OS.
+  [pickFolderBtn, startStudioBtn, openPreviewBtn, stopServerBtn].forEach((button) => { button.disabled = true; });
+  invoke<unknown>("get_backend_protocol").then(async (value) => {
+    backendProtocol = selectBackendProtocol(value);
+    if (backendProtocol === "linux-lifecycle-v1") {
+      await Promise.all([
+        listen<LifecycleStatus>("lifecycle-status", ({ payload }) => applyStatus(payload)),
+        listen<string>("lifecycle-error", ({ payload }) => showMessage(payload, true)),
+      ]);
+      window.setInterval(() => {
+        refreshStatus().catch((error) => showMessage(String(error), true));
+      }, 1000);
+    }
+    pickFolderBtn.disabled = false;
+    await refreshStatus();
+  }).catch((error) => showMessage(String(error), true));
 });

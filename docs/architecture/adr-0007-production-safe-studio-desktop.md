@@ -2,7 +2,15 @@
 
 ## Status
 
-Accepted — closes micro-CMS issue [#67](https://github.com/gcomneno/atelier-kit/issues/67)
+Accepted; primary Desktop handoff recommendation superseded by the 2026-12-06 product-priority decision below. Historically closes micro-CMS issue [#67](https://github.com/gcomneno/atelier-kit/issues/67)
+
+## Superseding product-priority decision — 2026-12-06
+
+P0 is Visitor and standalone Studio; P1 is Desktop Linux; P2 Desktop Windows hardening is suspended; P3 Desktop macOS hardening is backlog. Windows and macOS are not lifecycle-qualified. Prefer standalone Studio (`npm run studio:launch`) for operator handoff while Desktop qualification remains incomplete.
+
+This supersedes the cross-platform primary Desktop authoring/handoff recommendation below. The historical Path B decision and local file-based authoring boundary remain recorded; this decision does not change Visitor or standalone Studio behavior. Private Hosted Studio remains governed separately by ADRs 0008–0010.
+
+DH-01-LINUX extracts Linux lifecycle work from `718719c` onto `14687ed`. Other platforms retain the baseline direct-child cleanup and TCP readiness, with no descendant-cleanup or owned-HTTP readiness guarantee. Historical Windows evidence is **69 passed, 27 failed, 1 ignored**; release qualification is incomplete. Linux independent interactive shutdown and tray qualification remain pending. See [the lifecycle delivery record](desktop-lifecycle-core.md).
 
 ## Context
 

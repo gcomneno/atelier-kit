@@ -2,5 +2,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    if let Some(code) = atelier_desktop_lib::lifecycle::linux::private_entry() {
+        std::process::exit(code);
+    }
     atelier_desktop_lib::run()
 }

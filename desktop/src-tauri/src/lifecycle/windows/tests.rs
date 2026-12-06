@@ -2,6 +2,7 @@
 //! supervisor executable supplied by ATELIER_WINDOWS_SUPERVISOR_EXE.
 //! Every process fixture is created in an independent enclosing emergency job.
 use super::*;
+use windows_sys::Win32::System::SystemServices::JOB_OBJECT_TERMINATE;
 use crate::lifecycle::{Completion, Effect, Lifecycle, Phase};
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, atomic::AtomicUsize};

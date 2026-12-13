@@ -149,7 +149,7 @@ openPreviewBtn.addEventListener("click", () => {
 
     try {
       await invoke("open_preview");
-      showMessage("Preview opened in your browser.");
+      showMessage("Preview request sent to your default browser. If it does not appear, retry Open preview.");
     } catch (error) {
       showMessage(String(error), true);
     }

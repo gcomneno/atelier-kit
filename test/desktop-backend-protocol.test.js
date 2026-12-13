@@ -26,6 +26,8 @@ async function boot(protocol) {
   const events = [];
   let polls = 0;
   let phase = 'running';
+  /** @type {Error | null} */
+  let previewError = null;
   const flush = () => new Promise((resolve) => setImmediate(resolve));
   const status = () => ({ site_path: '/fixture', site_valid: true, server_running: phase === 'running',
     studio_url: '', preview_url: '', ...(protocol === 'linux-lifecycle-v1'
@@ -39,13 +41,25 @@ async function boot(protocol) {
         if (protocol instanceof Error) throw protocol;
         return protocol;
       }
+      if (command === 'open_preview') {
+        if (previewError) throw previewError;
+        return;
+      }
       if (command === 'stop_studio' || command === 'retry_cleanup') phase = 'idle';
       return status();
     },
     listen: async (/** @type {string} */ event) => { events.push(event); },
     document: { querySelector: (/** @type {string} */ selector) => {
-      const el = { textContent: '', hidden: false, disabled: false, dataset: {},
-        classList: { toggle() {}, remove() {} }, handlers: new Map(),
+      /** @type {Set<string>} */
+      const classes = new Set();
+      const el = { textContent: '', hidden: false, disabled: false, dataset: {}, classes,
+        classList: {
+          toggle(/** @type {string} */ name, /** @type {boolean} */ enabled) {
+            if (enabled) classes.add(name);
+            else classes.delete(name);
+          },
+          remove(/** @type {string} */ name) { classes.delete(name); }
+        }, handlers: new Map(),
         addEventListener(/** @type {string} */ event, /** @type {Function} */ handler) { this.handlers.set(event, handler); } };
       elements.set(selector, el); return el;
     } },
@@ -56,6 +70,7 @@ async function boot(protocol) {
   ready.get('DOMContentLoaded')?.();
   await flush();
   return { elements, commands, events, polls,
+    setPreviewError: (/** @type {Error} */ error) => { previewError = error; },
     setPhase: (/** @type {string} */ value) => { phase = value; },
     click: async (/** @type {string} */ selector) => { elements.get(selector).handlers.get('click')(); await flush(); } };
 }
@@ -92,6 +107,28 @@ test('Linux protocol activates lifecycle events, polling and explicit cleanup re
   assert.ok(app.commands.includes('retry_cleanup'));
   assert.match(app.elements.get('#message').textContent, /cleanup verified/);
 });
+for (const protocol of ['baseline-v1', 'linux-lifecycle-v1']) {
+  test(`preview reports request acknowledgement, not browser visibility (${protocol})`, async () => {
+    const app = await boot(protocol);
+    const message = app.elements.get('#message');
+    const button = app.elements.get('#open-preview');
+    assert.equal(button.disabled, false);
+
+    await app.click('#open-preview');
+    assert.equal(message.hidden, false);
+    assert.equal(message.textContent, 'Preview request sent to your default browser. If it does not appear, retry Open preview.');
+    assert.equal(message.classes.has('error'), false);
+    assert.equal(button.disabled, false);
+
+    app.setPreviewError(new Error('Synthetic opener failure'));
+    await app.click('#open-preview');
+    assert.equal(message.hidden, false);
+    assert.equal(message.textContent, 'Error: Synthetic opener failure');
+    assert.equal(message.classes.has('error'), true);
+    assert.equal(button.disabled, false);
+    assert.equal(app.commands.filter((cmd) => cmd === 'open_preview').length, 2);
+  });
+}
 test('unknown protocol fails closed without status calls, listeners or enabled actions', async () => {
   const app = await boot('unknown');
   assert.deepEqual(app.commands, ['get_backend_protocol']);

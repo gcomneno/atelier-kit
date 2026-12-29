@@ -1,5 +1,5 @@
 <script>
-    import { PageIntro, Panel, Surface } from 'giadaware-ui-components/studio';
+    import { PageIntro, Panel, Surface } from 'giadaware-ui-components';
 import StudioAccessGuide from '$lib/components/StudioAccessGuide.svelte';
   import { useI18n } from '$lib/i18n/context.js';
 

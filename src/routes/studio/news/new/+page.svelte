@@ -1,5 +1,8 @@
 <script>
-  import { Button, FormActions, PageIntro, Panel } from 'giadaware-ui-components/studio';
+  import { Button, FormActions, PageIntro, Panel } from 'giadaware-ui-components';
+  import { untrack } from 'svelte';
+  import NewsMarkdownField from '$lib/components/NewsMarkdownField.svelte';
+  import { newNewsBodyFormat } from '$lib/news-body-format.js';
   import MarkedTextField from '$lib/components/MarkedTextField.svelte';
   import { enhance } from '$app/forms';
   import StudioFieldLabel from '$lib/components/StudioFieldLabel.svelte';
@@ -21,6 +24,10 @@
       image_alt: ''
     }
   );
+  let newsId = $state(untrack(() => newsForm.id));
+  let bodyDraft = $state(untrack(() => newsForm.body));
+  $effect(() => { newsId = newsForm.id; bodyDraft = newsForm.body; });
+  function updateBody(/** @type {string} */ _name, /** @type {string} */ text) { bodyDraft = text; }
 </script>
 
 <svelte:head>
@@ -44,7 +51,7 @@
       <StudioFieldLabel label={t('studio.newsNew.id')} required hint={t('studio.newsNew.idHint')} />
       <input
         name="id"
-        value={newsForm.id}
+        bind:value={newsId}
         required
         pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
         title={t('studio.newsNew.idPattern')}
@@ -66,10 +73,14 @@
       <MarkedTextField name="excerpt" value={newsForm.excerpt} multiline rows={2} />
     </label>
 
-    <label>
-      <StudioFieldLabel label={t('studio.newsNew.body')} required />
-      <MarkedTextField name="body" value={newsForm.body} multiline rows={8} />
-    </label>
+    {#if newNewsBodyFormat(newsId) === 'markdown'}
+      <NewsMarkdownField label={t('studio.newsNew.body')} value={bodyDraft} rows={8} onvaluechange={updateBody} />
+    {:else}
+      <label>
+        <StudioFieldLabel label={t('studio.newsNew.body')} required />
+        <MarkedTextField name="body" value={bodyDraft} multiline rows={8} onvaluechange={updateBody} />
+      </label>
+    {/if}
 
     <label>
       <StudioFieldLabel

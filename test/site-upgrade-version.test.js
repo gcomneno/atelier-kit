@@ -32,8 +32,8 @@ const currentKitVersion = detectKitVersion(kitRoot);
 const childEnv = { ...process.env };
 delete childEnv.NODE_TEST_CONTEXT;
 const currentViteConfig = fs.readFileSync(path.join(kitRoot, 'vite.config.js'), 'utf8');
-const artifact = 'vendor/giadaware-ui-components/3980787/giadaware-ui-components-0.1.0.tgz';
-const identity = 'vendor/giadaware-ui-components/3980787/integration.json';
+const artifact = 'vendor/giadaware-ui-components/2a4f131/giadaware-ui-components-0.1.0.tgz';
+const identity = 'vendor/giadaware-ui-components/2a4f131/integration.json';
 const hostedRedisPackage = '@upstash/redis';
 const yamlPackage = 'yaml';
 const vercelAnalyticsPackage = '@vercel/analytics';
@@ -513,7 +513,7 @@ for (const [label, value] of [['missing', undefined], ['wrong', 'file:vendor/wro
       const before = snapshotTree(clientRoot);
       await assert.rejects(
         runMain(clientRoot),
-        /preserves package\.json.*Expected "file:vendor\/giadaware-ui-components\/3980787\/giadaware-ui-components-0\.1\.0\.tgz".*Remove the package\.json preserve rule/
+        /preserves package\.json.*Expected "file:vendor\/giadaware-ui-components\/2a4f131\/giadaware-ui-components-0\.1\.0\.tgz".*Remove the package\.json preserve rule/
       );
       assert.deepEqual(snapshotTree(clientRoot), before);
     } finally { cleanup(clientRoot); }
@@ -774,7 +774,7 @@ for (const { label, relativePath, prepare } of preservedIntegrationCases) {
       fs.writeFileSync(path.join(clientRoot, '.atelier-kit-preserve'), `${relativePath}\n`);
       const before = snapshotTree(clientRoot);
       const expectedDetail = relativePath === artifact
-        ? 'required SHA-256: 925b5560b65d2ae227cae913a848a677ff2390a65b1ddf4391df7f3a65dee8ba'
+        ? 'required SHA-256: b5a82eda06adafe2b22c75acb4aa5a09a9a846168cd6682a276a6416e0569617'
         : 'exact integration identity/content';
       await assert.rejects(
         runMain(clientRoot),
@@ -870,7 +870,7 @@ test('repairs a missing artifact before an unrelated normal copy can fail', asyn
     applyUiComponentsIntegrationPlan(integrationPlan, kitRoot, clientRoot);
     const failingNormalPlan = { add: ['src/injected-missing-file.svelte'], update: [], remove: [] };
     assert.throws(() => applyFilePlan(failingNormalPlan, kitRoot, clientRoot), /ENOENT/);
-    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(clientRoot, artifact))).digest('hex'), '925b5560b65d2ae227cae913a848a677ff2390a65b1ddf4391df7f3a65dee8ba');
+    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(clientRoot, artifact))).digest('hex'), 'b5a82eda06adafe2b22c75acb4aa5a09a9a846168cd6682a276a6416e0569617');
     assert.equal(JSON.parse(fs.readFileSync(path.join(clientRoot, 'package.json'), 'utf8')).dependencies['giadaware-ui-components'], `file:${artifact}`);
   } finally { cleanup(clientRoot); }
 });
@@ -1881,4 +1881,54 @@ test('structured-reading core upgrades around preserved legacy reader files', as
   } finally {
     cleanup(clientRoot);
   }
+});
+
+
+test('migrates the previous same-version pin to the new commit-addressed artifact without overwriting rollback bytes', () => {
+  const clientRoot = makeClient();
+  const oldArtifact = 'vendor/giadaware-ui-components/3980787/giadaware-ui-components-0.1.0.tgz';
+  const oldIdentity = 'vendor/giadaware-ui-components/3980787/integration.json';
+  try {
+    setDependency(clientRoot, `file:${oldArtifact}`);
+    copyIntegrationFile(clientRoot, oldArtifact);
+    copyIntegrationFile(clientRoot, oldIdentity);
+    const before = fs.readFileSync(path.join(clientRoot, oldArtifact));
+    const existing = fs.readFileSync(path.join(clientRoot, oldIdentity));
+    const plan = buildUiComponentsIntegrationPlan(kitRoot, clientRoot, new Set());
+    assert.equal(plan.dependency.changed, true);
+    applyUiComponentsIntegrationPlan(plan, kitRoot, clientRoot);
+    assert.deepEqual(fs.readFileSync(path.join(clientRoot, oldArtifact)), before);
+    assert.deepEqual(fs.readFileSync(path.join(clientRoot, oldIdentity)), existing);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(clientRoot, 'package.json'), 'utf8')).dependencies['giadaware-ui-components'], `file:${artifact}`);
+    assert.deepEqual(fs.readFileSync(path.join(clientRoot, artifact)), fs.readFileSync(path.join(kitRoot, artifact)));
+  } finally { cleanup(clientRoot); }
+});
+
+
+test('blocks upgrade before mutation when preserved client code still imports removed Giada UI entry points', async () => {
+  const clientRoot = makeClient();
+  try {
+    const relative = 'src/lib/components/ClientPanel.svelte';
+    fs.mkdirSync(path.join(clientRoot, path.dirname(relative)), { recursive: true });
+    fs.writeFileSync(path.join(clientRoot, relative), `<script>import { Panel } from 'giadaware-ui-components/studio';</script><Panel/>`);
+    fs.writeFileSync(path.join(clientRoot, '.atelier-kit-preserve'), `${relative}\n`);
+    const before = snapshotTree(clientRoot);
+    await assert.rejects(() => runMain(clientRoot), /removed Giada UI entry point/);
+    assert.deepEqual(snapshotTree(clientRoot), before);
+  } finally { cleanup(clientRoot); }
+});
+
+
+test('compatible preserved custom source remains byte-identical across canonical package upgrade', async () => {
+  const clientRoot = makeClient();
+  try {
+    const relative = 'src/lib/components/ClientPanel.svelte';
+    const custom = `<script>import { Panel } from 'giadaware-ui-components';</script><Panel/>`;
+    fs.mkdirSync(path.join(clientRoot, path.dirname(relative)), { recursive: true });
+    fs.writeFileSync(path.join(clientRoot, relative), custom);
+    fs.writeFileSync(path.join(clientRoot, '.atelier-kit-preserve'), `${relative}\n`);
+    await runMain(clientRoot);
+    assert.equal(fs.readFileSync(path.join(clientRoot, relative), 'utf8'), custom);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(clientRoot, 'package.json'), 'utf8')).dependencies['giadaware-ui-components'], `file:${artifact}`);
+  } finally { cleanup(clientRoot); }
 });

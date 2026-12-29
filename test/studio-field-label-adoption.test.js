@@ -170,7 +170,7 @@ test('StudioFieldLabel is a thin Atelier adapter over the installed FieldLabel',
 
   assert.match(
     source,
-    /import \{ FieldLabel \} from 'giadaware-ui-components\/studio'/
+    /import \{ FieldLabel \} from 'giadaware-ui-components'/
   );
   assert.match(source, /import \{ useI18n \} from '\$lib\/i18n\/context\.js'/);
   assert.match(source, /requiredLabel=\{t\('studio\.forms\.required'\)\}/);
@@ -189,7 +189,7 @@ test('all existing consumers retain the stable local adapter import', () => {
   const directPackageConsumers = files.filter((file) => {
     const source = fs.readFileSync(file, 'utf8');
     return file !== path.join(root, adapterPath) &&
-      /import\s*\{[^}]*\bFieldLabel\b[^}]*\}\s*from\s*['"]giadaware-ui-components\/studio['"]/.test(source);
+      /import\s*\{[^}]*\bFieldLabel\b[^}]*\}\s*from\s*['"]giadaware-ui-components['"]/.test(source);
   });
 
   assert.equal(consumers.length, 22);

@@ -118,7 +118,7 @@ function componentCount(source, component) {
  */
 function importsStudioComponent(source, component) {
   const pattern = new RegExp(
-    `import\\s*\\{[^}]*\\b${component}\\b[^}]*\\}\\s*from\\s*['"]giadaware-ui-components\\/studio['"]`
+    `import\\s*\\{[^}]*\\b${component}\\b[^}]*\\}\\s*from\\s*['"]giadaware-ui-components['"]`
   );
   return pattern.test(source);
 }

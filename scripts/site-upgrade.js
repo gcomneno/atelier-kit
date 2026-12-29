@@ -27,17 +27,17 @@ const VERSION_FILE = '.atelier-kit-version';
 const PRESERVE_MANIFEST = '.atelier-kit-preserve';
 const UI_COMPONENTS_PACKAGE = 'giadaware-ui-components';
 const UI_COMPONENTS_DEPENDENCY =
-  'file:vendor/giadaware-ui-components/3980787/giadaware-ui-components-0.1.0.tgz';
+  'file:vendor/giadaware-ui-components/2a4f131/giadaware-ui-components-0.1.0.tgz';
 const HOSTED_UPSTASH_REDIS_PACKAGE = '@upstash/redis';
 const YAML_PACKAGE = 'yaml';
 const VERCEL_ANALYTICS_PACKAGE = '@vercel/analytics';
 const SHARP_PACKAGE = 'sharp';
 const UI_COMPONENTS_ARTIFACT =
-  'vendor/giadaware-ui-components/3980787/giadaware-ui-components-0.1.0.tgz';
+  'vendor/giadaware-ui-components/2a4f131/giadaware-ui-components-0.1.0.tgz';
 const UI_COMPONENTS_ARTIFACT_SHA256 =
-  '925b5560b65d2ae227cae913a848a677ff2390a65b1ddf4391df7f3a65dee8ba';
+  'b5a82eda06adafe2b22c75acb4aa5a09a9a846168cd6682a276a6416e0569617';
 const UI_COMPONENTS_IDENTITY =
-  'vendor/giadaware-ui-components/3980787/integration.json';
+  'vendor/giadaware-ui-components/2a4f131/integration.json';
 const UI_COMPONENTS_INTEGRATION_FILES = [
   UI_COMPONENTS_ARTIFACT,
   UI_COMPONENTS_IDENTITY
@@ -866,7 +866,7 @@ export function buildUiComponentsIntegrationPlan(
   if (
     identity.package !== UI_COMPONENTS_PACKAGE ||
     identity.version !== '0.1.0' ||
-    identity.sourceCommit !== '3980787c1fd5736cca46467ad51a5617a551c04b' ||
+    identity.sourceCommit !== '2a4f13188eca7ce84473bd3d55fc0283ce21cba8' ||
     identity.filename !== path.basename(UI_COMPONENTS_ARTIFACT) ||
     identity.sha256 !== UI_COMPONENTS_ARTIFACT_SHA256
   ) {
@@ -1609,6 +1609,18 @@ export async function main(integrationValidation = {}) {
     integrationValidation
   );
   const filePlan = buildFilePlan(kitRoot, clientRoot, preservePaths);
+  // A preserved application source cannot silently keep using entry points
+  // removed by the new package. Ask the operator to migrate its imports
+  // explicitly before changing the artifact, rather than rewriting custom code.
+  for (const relativePath of new Set([...preservePaths, ...filePlan.manualReview])) {
+    if (!(relativePath.startsWith('src/') || relativePath.startsWith('scripts/') || relativePath === VITE_CONFIG)) continue;
+    if (!/\.(?:svelte|[cm]?js|[cm]?ts|css)$/.test(relativePath)) continue;
+    const retained = validateClientPath(clientRoot, relativePath, { allowMissing: true });
+    if (!fs.existsSync(retained) || !fs.statSync(retained).isFile()) continue;
+    if (/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*|@import\s*)['"]giadaware-ui-components\/(?:studio|visitor)(?:\/[^'"\s]*)?['"]/.test(fs.readFileSync(retained, 'utf8'))) {
+      throw new Error(`Retained file ${relativePath} imports a removed Giada UI entry point. Migrate its imports to the canonical root API (and /styles.css) or remove the preserve rule before upgrading.`);
+    }
+  }
   const scriptPlan = buildScriptPlan(kitRoot, clientRoot, integrationPlan.packageJsonPreserved);
   const dependencyPlan = {
     ...integrationPlan.dependency,

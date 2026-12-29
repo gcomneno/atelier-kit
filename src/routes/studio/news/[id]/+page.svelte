@@ -1,5 +1,6 @@
 <script>
-  import { Button, FormActions, PageIntro, Panel } from 'giadaware-ui-components/studio';
+  import { Button, FormActions, PageIntro, Panel } from 'giadaware-ui-components';
+  import NewsMarkdownField from '$lib/components/NewsMarkdownField.svelte';
   import MarkedTextField from '$lib/components/MarkedTextField.svelte';
   import { enhance } from '$app/forms';
   import StudioFieldLabel from '$lib/components/StudioFieldLabel.svelte';
@@ -93,10 +94,14 @@
       <MarkedTextField name="excerpt" value={newsForm.excerpt} multiline rows={2} />
     </label>
 
-    <label>
-      <StudioFieldLabel label={t('studio.newsEdit.body')} required />
-      <MarkedTextField name="body" value={newsForm.body} multiline rows={10} />
-    </label>
+    {#if newsForm.body_format === 'markdown'}
+      <NewsMarkdownField label={t('studio.newsEdit.body')} value={newsForm.body} />
+    {:else}
+      <label>
+        <StudioFieldLabel label={t('studio.newsEdit.body')} required />
+        <MarkedTextField name="body" value={newsForm.body} multiline rows={10} />
+      </label>
+    {/if}
 
     <FormActions>
       <Button type="submit" disabled={!isDirty}>{t('studio.newsEdit.save')}</Button>

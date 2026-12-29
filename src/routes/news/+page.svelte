@@ -1,5 +1,6 @@
 <script>
   import EditorialText from '$lib/components/EditorialText.svelte';
+  import { newsBodyFirstLine } from '$lib/news-body.js';
   import { useVisitorI18n } from '$lib/i18n/visitor-context.js';
   import { formatPageTitle, resolveDocumentTitle } from '$lib/site-branding.js';
 
@@ -32,9 +33,7 @@
       return post.excerpt;
     }
 
-    const firstLine = post.body.split('\n').find((/** @type {string} */ line) => line.trim() !== '');
-
-    return firstLine?.trim() ?? '';
+    return newsBodyFirstLine(post);
   }
 </script>
 

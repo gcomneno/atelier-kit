@@ -1,5 +1,5 @@
 <script>
-  import { RelationshipGraph } from 'giadaware-ui-components/visitor';
+  import { RelationshipGraph } from 'giadaware-ui-components';
   import { formatPageTitle, resolveDocumentTitle } from '$lib/site-branding.js';
   import { useVisitorI18n } from '$lib/i18n/visitor-context.js';
 
@@ -8,7 +8,7 @@
 
   /**
    * @param {string} locale
-   * @returns {import('giadaware-ui-components/visitor').RelationshipGraphLabels}
+   * @returns {import('giadaware-ui-components').RelationshipGraphLabels}
    */
   function buildRelationshipGraphLabels(locale) {
     const italian = locale === 'it';

@@ -1,6 +1,6 @@
 <script>
   import { FormStatus, SocialIcon } from 'giadaware-ui-components';
-  import { RelationshipGraph } from 'giadaware-ui-components/visitor';
+  import { RelationshipGraph } from 'giadaware-ui-components';
   import { useVisitorI18n } from '$lib/i18n/visitor-context.js';
   import { formatPageTitle } from '$lib/site-branding.js';
 
@@ -22,7 +22,7 @@
     { source: 'study', target: 'work' }
   ];
 
-  /** @returns {import('giadaware-ui-components/visitor').RelationshipGraphLabels} */
+  /** @returns {import('giadaware-ui-components').RelationshipGraphLabels} */
   function graphLabels() {
     return {
       region: t('giadaUi.graph.region'),

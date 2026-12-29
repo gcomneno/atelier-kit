@@ -504,7 +504,7 @@ test('Hero Studio adopts the GiadaWare focal-point control without a bespoke poi
 
   assert.match(
     source,
-    /ImageFocalPointControl[\s\S]*from 'giadaware-ui-components\/studio'/
+    /ImageFocalPointControl[\s\S]*from 'giadaware-ui-components'/
   );
   assert.match(
     source,

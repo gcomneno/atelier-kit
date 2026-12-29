@@ -803,6 +803,8 @@ export default {
       cancel: 'Cancel'
     },
     newsEdit: {
+      markdownHint: 'Safe Markdown; the original source is preserved.',
+      markdownPreview: 'Markdown preview',
       intro: 'Edit this post’s public content. Upload a photo here or keep the image path field for advanced use.',
       preview: 'Preview post',
       postId: 'Post id: {id}',
@@ -1014,6 +1016,7 @@ export default {
     relationDuplicate: 'Duplicate relationship: this type already targets “{target}”.',
     collectionNeedsItems: 'Choose at least one item for this collection.',
     newsExists: 'A news post with id "{id}" already exists.',
+    newsBodyFormatChange: 'The News body format cannot be changed through this form.',
     newsDateInvalid: 'Publication date must use YYYY-MM-DD format.',
     imageType: 'Use a JPG, PNG or WebP image.',
     imageRequired: 'Choose an image file to upload.',
@@ -1350,6 +1353,7 @@ export default {
     newsIdFilenameMismatch: '{source}: id must match filename "{expectedId}".',
     newsDateInvalid: '{source}: date must use YYYY-MM-DD format.',
     newsSortOrderInvalid: '{source}: sort_order must be a whole number when present.',
+    newsBodyFormatInvalid: '{source}: invalid body_format; use atelier-mark or markdown (standard News only).',
     newsReadingFormatInvalid:
       '{source}: reading_format must be one of: book (got "{value}").',
     newsReadingBlocksMustBeArray:

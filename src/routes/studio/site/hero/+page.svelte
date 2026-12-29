@@ -5,8 +5,7 @@
     ImageFocalPointControl,
     PageIntro,
     Panel
-  } from 'giadaware-ui-components/studio';
-  import 'giadaware-ui-components/studio/styles.css';
+  } from 'giadaware-ui-components';
   import MarkedTextField from '$lib/components/MarkedTextField.svelte';
   // @ts-nocheck
   import { enhance } from '$app/forms';

@@ -1,20 +1,9 @@
+import { newsPlainDescription } from '../news-body.js';
 import { resolveAbsoluteImageUrl, resolveAbsoluteUrl } from '$lib/site-meta.js';
 import { resolveDocumentTitle } from '$lib/site-branding.js';
 import { buildFaqPageSchema } from '$lib/signal-cloud-faq.js';
 import { markedTextToPlainText } from '$lib/marked-text.js';
 
-/**
- * @param {{ excerpt?: string, body: string }} post
- */
-function postDescription(post) {
-  if (post.excerpt) {
-    return markedTextToPlainText(post.excerpt);
-  }
-
-  const firstLine = post.body.split('\n').find((line) => line.trim() !== '');
-
-  return markedTextToPlainText(firstLine?.trim() ?? '');
-}
 
 /**
  * @param {string} date
@@ -36,7 +25,7 @@ function formatDatePublished(date) {
  */
 export function buildBlogPostingJsonLd(post, site, origin) {
   const pageUrl = resolveAbsoluteUrl(`/news/${post.id}`, origin, site.url);
-  const description = postDescription(post);
+  const description = newsPlainDescription(post);
   const imageFile = post.image_file || site.og_image;
   const image = imageFile ? resolveAbsoluteImageUrl(imageFile, origin, site.url) : '';
   const publisherName = resolveDocumentTitle(site);

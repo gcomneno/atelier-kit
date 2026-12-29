@@ -1,5 +1,5 @@
 <script>
-  import { Button, EditableList, EditableListRow, ReorderActions } from 'giadaware-ui-components/studio';
+  import { Button, EditableList, EditableListRow, ReorderActions } from 'giadaware-ui-components';
   import { tick } from 'svelte';
   import StudioFieldLabel from '$lib/components/StudioFieldLabel.svelte';
   import { useI18n } from '$lib/i18n/context.js';

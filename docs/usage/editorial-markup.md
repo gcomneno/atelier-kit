@@ -88,43 +88,17 @@ Open **Studio → Help** (`/studio/help`) for a short operator summary in the st
 - Nested tags
 - Arbitrary sizes or colors
 
-## Planned News body Markdown (issue #374)
+## News body Markdown (#383 / #374)
 
-**Status:** documentation for later implementation, not an available Studio
-feature. See the [News body contract](../architecture/news-markdown-contract.md)
-for ownership, compatibility and pending verification.
+New standard News entries created in Studio store `body_format: markdown` with the original `body` string. The Markdown text area and its expandable preview use the same safe profile as the Visitor. Titles and excerpts still use Atelier Mark. BookReading keeps its existing structured or legacy behavior.
 
-After implementation, new standard News records will explicitly store
-`body_format: markdown` alongside their existing YAML `body` string. News
-titles and excerpts will continue to use Atelier Mark. BookReading and its
-structured or legacy reading behavior remain unchanged.
+Existing News without `body_format` permanently retain Atelier Mark, as do records explicitly marked `atelier-mark`. Unknown, empty or null values are rejected. Saving does not convert an older article. To adopt a specific existing article, an operator must make and verify an explicit editorial decision; this Kit migration does not change the Club's published article.
 
-Existing records without `body_format` will permanently keep legacy Atelier
-Mark behavior. Explicit `body_format: atelier-mark` also stays legacy. Any
-other explicit value besides `markdown` is an error, including blank or null
-values. Markdown-looking punctuation does not select a format. An ordinary
-edit, upgrade or save will not convert an existing record. Existing Club
-articles require a separate explicit adoption; this phase does not rewrite
-their source or fix their published output.
+The shared Giada UI bounded CommonMark profile supports inline emphasis, code and safe links; paragraphs, headings, lists, blockquotes, fenced code and thematic breaks. Raw HTML is displayed as inert text, unsafe URLs do not become links, and Markdown image syntax produces alternative text rather than loading resources. Atelier Mark tokens inside Markdown are ordinary text.
 
-The proposed Markdown profile covers emphasis, links, code, paragraphs,
-headings, lists, blockquotes and thematic breaks. The exact CommonMark profile
-and proposed `markdown-it` dependency still require verification. Raw HTML
-must not execute, unsafe links must not become active output, and consumer
-presentation options cannot override those safety rules. Atelier Mark tokens
-inside a Markdown body are ordinary text, not additional formatting.
+The source string is preserved in YAML, including indentation, trailing spaces, blank lines and terminal newlines. The browser textarea uses LF line endings (multipart CRLF is normalized at the input boundary; unchanged existing source round-trips exactly). Do not remove Markdown markers manually. Use literal YAML blocks (`|`, `|-`, `|+`) for readable external editing when needed.
 
-Keep Markdown indentation, blank lines, trailing spaces and line breaks in
-the source. The future editor, preview and save path must preserve them. YAML
-literal blocks (`body: |` or `body: |-`, depending on the intended final newline)
-can retain line breaks; folded blocks can change their meaning. Do not strip
-formatting marks manually to work around current rendering.
-
-Giada UI will own generic safe rendering and plain-text projection. Atelier-Kit
-will own format selection, Studio, validation, persistence, feeds and integration.
-The component root export and helper-only `/markdown` Node export are proposed,
-not implemented or finalized. A separately verified immutable package artifact
-and kit integration are required before authors can use this workflow.
+See the [News body contract](../architecture/news-markdown-contract.md) and [migration record](../architecture/giada-ui-canonical-migration.md). No registry publication or Club adoption is included.
 
 ## Legacy tagline display configuration
 

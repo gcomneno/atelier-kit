@@ -1,4 +1,5 @@
 import { parse } from 'yaml';
+import { resolveNewsBodyFormat } from '../news-body-format.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { isValidFooterHref } from '$lib/footer-links.js';
@@ -929,6 +930,8 @@ export function getNewsPosts() {
       }
 
       const post = parseYaml(source, raw);
+      const bodyFormat = resolveNewsBodyFormat(post);
+      const checkedBody = requiredString(post, 'body', source);
       const imageFile = optionalString(post, 'image_file');
       const readingFormat = optionalString(post, 'reading_format');
       const readingBlocks = Array.isArray(post.reading_blocks) ? post.reading_blocks : undefined;
@@ -942,7 +945,8 @@ export function getNewsPosts() {
         title: requiredString(post, 'title', source),
         date: requiredString(post, 'date', source),
         excerpt: optionalString(post, 'excerpt'),
-        body: requiredString(post, 'body', source),
+        body: bodyFormat === 'markdown' ? /** @type {string} */ (post.body) : checkedBody,
+        ...(Object.hasOwn(post, 'body_format') ? { body_format: bodyFormat } : {}),
         sort_order: sortOrder,
         ...(readingFormat ? { reading_format: readingFormat } : {}),
         ...(readingBlocks ? { reading_blocks: readingBlocks } : {}),
@@ -998,7 +1002,7 @@ export function getPublicMarkedTextValues() {
       item.notice
     ]),
     ...getCollections().flatMap((collection) => [collection.title, collection.description]),
-    ...getNewsPosts().flatMap((post) => [post.title, post.excerpt, post.body]),
+    ...getNewsPosts().flatMap((post) => [post.title, post.excerpt, ...(resolveNewsBodyFormat(post) === 'markdown' ? [] : [post.body])]),
     footer?.copyright, footer?.legal_line,
     ...(footer?.columns.flatMap((column) => [column.title, ...column.links.map((link) => link.label)]) ?? []),
     ...Object.values(layout.blocks).map((block) => block.label),

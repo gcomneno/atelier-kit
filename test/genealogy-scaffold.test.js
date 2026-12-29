@@ -175,9 +175,9 @@ test('genealogy scaffold generates validated multi-generation people and the gen
     const relationLoader = read(target, 'src/routes/relationships/+page.server.js');
     assert.match(
       relationPage,
-      /import \{ RelationshipGraph \} from 'giadaware-ui-components\/visitor'/
+      /import \{ RelationshipGraph \} from 'giadaware-ui-components'/
     );
-    assert.doesNotMatch(relationPage, /from 'giadaware-ui-components'/);
+    assert.doesNotMatch(relationPage, /giadaware-ui-components\/(?:studio|visitor)/);
     assert.match(relationPage, /nodes=\{data\.graph\.nodes\}/);
     assert.match(relationPage, /edges=\{data\.graph\.edges\}/);
     assert.match(relationLoader, /projectItemRelationshipGraph\(getItems\(\)\)/);

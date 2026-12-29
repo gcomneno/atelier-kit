@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFile
 import path from 'node:path';
 import { parse, stringify } from 'yaml';
 import { assertValidMarkedText } from '$lib/marked-text.js';
+import { newNewsBodyFormat, resolveNewsBodyFormat } from '$lib/news-body-format.js';
 import { LocalFilesystemAuthoringRepository } from './authoring-repository.js';
 import {
   ITEM_PRESET_OPTIONS,
@@ -918,7 +919,10 @@ export function createNewsRecord(input, locale = 'en') {
   const titleInput = String(input.title ?? '').trim();
   const title = titleInput || titleFromItemId(id);
   const date = requiredField(String(input.date ?? ''), translate('fields.newsDate', locale), locale);
-  const body = requiredField(String(input.body ?? ''), translate('fields.newsBody', locale), locale);
+  const bodyFormat = newNewsBodyFormat(id);
+  const rawBody = String(input.body ?? '');
+  const checkedBody = requiredField(rawBody, translate('fields.newsBody', locale), locale);
+  const body = bodyFormat === 'markdown' ? rawBody : checkedBody;
   const excerpt =
     typeof input.excerpt === 'string' && input.excerpt.trim() !== '' ? input.excerpt.trim() : '';
 
@@ -937,7 +941,8 @@ export function createNewsRecord(input, locale = 'en') {
     id,
     title,
     date,
-    body
+    body,
+    ...(bodyFormat === 'markdown' ? { body_format: bodyFormat } : {})
   };
 
   if (excerpt !== '') {
@@ -954,12 +959,18 @@ export function createNewsRecord(input, locale = 'en') {
  * @param {Record<string, unknown>} post
  */
 export function writeNewsRecord(id, post) {
+  const bodyFormat = resolveNewsBodyFormat(post);
   assertValidMarkedText([
     { path: `news.${id}.title`, value: post.title },
     { path: `news.${id}.excerpt`, value: post.excerpt, mode: 'multiline' },
-    { path: `news.${id}.body`, value: post.body, mode: 'multiline' }
+    ...(bodyFormat === 'atelier-mark' ? [{ path: `news.${id}.body`, value: post.body, mode: 'multiline' }] : [])
   ]);
-  writeProjectYaml(recordPath('content/news', id), post);
+  if (bodyFormat === 'markdown') {
+    // Do not trim the serialized YAML: a final literal scalar may use |+.
+    LOCAL_AUTHORING_REPOSITORY.writeText(recordPath('content/news', id), stringify(post));
+  } else {
+    writeProjectYaml(recordPath('content/news', id), post);
+  }
 }
 
 /**

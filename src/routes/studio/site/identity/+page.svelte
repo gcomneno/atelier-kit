@@ -1,5 +1,5 @@
 <script>
-  import { Button, FormActions, PageIntro, Panel } from 'giadaware-ui-components/studio';
+  import { Button, FormActions, PageIntro, Panel } from 'giadaware-ui-components';
   import { enhance } from '$app/forms';
   import { untrack } from 'svelte';
   import MarkedTextField from '$lib/components/MarkedTextField.svelte';

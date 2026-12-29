@@ -1,5 +1,5 @@
 <script>
-  import { PageIntro } from 'giadaware-ui-components/studio';
+  import { PageIntro } from 'giadaware-ui-components';
   import { useI18n } from '$lib/i18n/context.js';
 
   export let data;

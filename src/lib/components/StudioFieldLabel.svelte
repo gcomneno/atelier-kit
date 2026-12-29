@@ -1,5 +1,5 @@
 <script>
-  import { FieldLabel } from 'giadaware-ui-components/studio';
+  import { FieldLabel } from 'giadaware-ui-components';
   import { useI18n } from '$lib/i18n/context.js';
 
   /** @type {{ label: string, hint?: string, required?: boolean, optional?: boolean, hintId?: string }} */

@@ -1,5 +1,5 @@
 <script>
-  import { AsyncOperationPanel, Button, PageIntro, Panel } from 'giadaware-ui-components/studio';
+  import { AsyncOperationPanel, Button, PageIntro, Panel } from 'giadaware-ui-components';
   import { enhance } from '$app/forms';
   import { untrack } from 'svelte';
   import { useI18n } from '$lib/i18n/context.js';

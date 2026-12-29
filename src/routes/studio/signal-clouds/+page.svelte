@@ -1,6 +1,6 @@
 <script>
   import { untrack } from 'svelte';
-  import { Button, FormActions, PageIntro, Surface } from 'giadaware-ui-components/studio';
+  import { Button, FormActions, PageIntro, Surface } from 'giadaware-ui-components';
   import { enhance } from '$app/forms';
   import StudioFieldLabel from '$lib/components/StudioFieldLabel.svelte';
   import StudioFormLegend from '$lib/components/StudioFormLegend.svelte';

@@ -1,10 +1,8 @@
-// @ts-nocheck
-
 import { error, fail, isRedirect, redirect } from '@sveltejs/kit';
 import { guardStudio } from '$lib/server/studio-guard.js';
 import {
   assertContentId,
-  deleteItemImageUpload,
+  assertItemRecordRevision,
   deleteItemRecord,
   itemRecordExists,
   getItemRelationAuthoringData,
@@ -13,43 +11,84 @@ import {
   optionalField,
   parseItemMetaFromForm,
   readItemRecord,
+  readItemRecordSnapshot,
+  readSignalCloudRecords,
   requiredField,
   runStructuralValidation,
-  saveItemGalleryImageUpload,
-  saveItemImageUpload,
+  validateImageUpload,
   validationMessage,
   writeItemRecord
 } from '$lib/server/studio-io.js';
+import { AuthoringRevisionConflictError } from '$lib/server/authoring-repository.js';
+import {
+  LocalDocumentRevisionRequiredError,
+  formString,
+  submittedRows,
+  submittedLocalDocumentRevision,
+  readLocalDocumentRevision,
+  prepareLocalItemUploads
+} from '$lib/server/local-item-authoring.js';
 import { flattenMetaForEdit } from '$lib/item-meta.js';
 import {
-  appendItemGalleryImage,
   getStudioItemCoverFields,
   getStudioItemGalleryRows,
-  parseStudioItemGalleryFromForm,
-  syncItemGalleryCover
+  parseStudioItemGalleryFromForm
 } from '$lib/studio-item-gallery.js';
 import { getOperatorLocale, getOperatorTranslator } from '$lib/i18n/server.js';
 import { assertValidMarkedText } from '$lib/marked-text.js';
 import { getItemExternalCtaIssues } from '$lib/item-external-cta.js';
 import { getStudioItemRelationRows, parseAndValidateStudioItemRelations, withStudioItemRelations } from '$lib/studio-item-relations.js';
+import { parseAndValidateStudioItemSignalClouds, withStudioItemSignalClouds } from '$lib/studio-item-signal-clouds.js';
 
+/**
+ * @param {Record<string, unknown>} record
+ * @param {string} key
+ * @param {string} [fallback]
+ */
 function readString(record, key, fallback = '') {
   const value = record[key];
   return typeof value === 'string' ? value : fallback;
 }
 
+/**
+ * @param {Record<string, unknown>} item
+ * @returns {import('$lib/studio-item-signal-clouds.js').StudioItemSignalCloudSubmittedState}
+ */
+function signalCloudStateFromItem(item) {
+  if (!Object.hasOwn(item, 'signal_clouds')) {
+    return { submitted: true, modeValues: ['inherit'], ids: [] };
+  }
+  const value = item.signal_clouds;
+  if (!Array.isArray(value)) {
+    // An invalid persisted container requires an explicit mode choice to repair.
+    return { submitted: true, modeValues: [], ids: [typeof value === 'string' ? value : JSON.stringify(value) ?? null] };
+  }
+  return {
+    submitted: true,
+    modeValues: [value.length === 0 ? 'none' : 'custom'],
+    ids: value.map((/** @type {unknown} */ id) => typeof id === 'string' ? id : null)
+  };
+}
+
+/** @param {string} id */
 function loadItemForm(id) {
-  const item = readItemRecord(id);
+  const { document, revision } = readItemRecordSnapshot(id);
+  return { ...itemFormFromRecord(id, document), authoring_revision: revision };
+}
+
+/** @param {string} id @param {Record<string, unknown>} item */
+function itemFormFromRecord(id, item) {
   const meta = Array.isArray(item.meta) ? item.meta : [];
   const coverFields = getStudioItemCoverFields(item);
   const externalCta =
     item.external_cta &&
     typeof item.external_cta === 'object' &&
     !Array.isArray(item.external_cta)
-      ? item.external_cta
+      ? /** @type {Record<string, unknown>} */ (item.external_cta)
       : {};
 
   return {
+    signalCloudState: signalCloudStateFromItem(item),
     id: readString(item, 'id', id),
     title: readString(item, 'title'),
     subtitle: readString(item, 'subtitle'),
@@ -57,6 +96,8 @@ function loadItemForm(id) {
     price_mode: readString(item, 'price_mode', 'hidden'),
     external_cta_label: readString(externalCta, 'label'),
     external_cta_href: readString(externalCta, 'href'),
+    gallery_upload_alt: '',
+    gallery_upload_role: '',
     image_file: coverFields.image_file,
     image_alt: coverFields.image_alt,
     galleryRows: getStudioItemGalleryRows(item),
@@ -67,6 +108,34 @@ function loadItemForm(id) {
   };
 }
 
+/** Capture editable strings before validation, without issuing a new revision.
+ * @param {string} id @param {FormData} data @param {Record<string, unknown>} original
+ */
+function submittedItemForm(id, data, original) {
+  const fallback = itemFormFromRecord(id, original);
+  return {
+    ...fallback,
+    authoring_revision: submittedLocalDocumentRevision(data),
+    title: formString(data, 'title', fallback.title),
+    subtitle: formString(data, 'subtitle', fallback.subtitle),
+    status: formString(data, 'status', fallback.status),
+    price_mode: formString(data, 'price_mode', fallback.price_mode),
+    description: formString(data, 'description', fallback.description),
+    notice: formString(data, 'notice', fallback.notice),
+    external_cta_href: formString(data, 'external_cta_href', fallback.external_cta_href),
+    external_cta_label: formString(data, 'external_cta_label', fallback.external_cta_label),
+    gallery_upload_alt: formString(data, 'gallery_upload_alt'),
+    gallery_upload_role: formString(data, 'gallery_upload_role'),
+    galleryRows: submittedRows(data, ['gallery_files', 'gallery_alts', 'gallery_roles'])
+      .map(([file, alt, role]) => ({ file, alt, role })),
+    metaRows: submittedRows(data, ['meta_labels', 'meta_values']).map(([label, value]) => ({ label, value })),
+    relationRows: submittedRows(data, ['relation_types', 'relation_targets', 'relation_labels'])
+      .map(([type, target, label]) => ({ type, target, label })),
+    signalCloudState: parseAndValidateStudioItemSignalClouds(data, []).state
+  };
+}
+
+/** @type {import('./$types').PageServerLoad} */
 export function load({ params }) {
   guardStudio();
   const locale = getOperatorLocale();
@@ -87,7 +156,10 @@ export function load({ params }) {
   }
 
   try {
+    /** @type {Array<{ id: string, question: string, enabled?: boolean }>} */
+    const signalCloudRegistry = readSignalCloudRecords(locale);
     return {
+      signalCloudRegistry,
       itemForm: loadItemForm(params.id),
       metaSuggestions: listItemMetaSuggestions(),
       relationAuthoring: getItemRelationAuthoringData()
@@ -108,13 +180,24 @@ export const actions = {
 
     const locale = getOperatorLocale();
     const t = getOperatorTranslator();
-    let submittedRelationRows = null;
-    let submittedExternalCtaFields = null;
+    /** @type {ReturnType<typeof submittedItemForm> | null} */
+    let submitted = null;
 
     try {
       assertContentId(params.id, t('fields.itemId'), locale);
-      const original = readItemRecord(params.id);
       const formData = await request.formData();
+      // Even if the Item was deleted, retain all submitted controls for reconciliation.
+      submitted = submittedItemForm(params.id, formData, {});
+      const expectedRevision = readLocalDocumentRevision(formData, locale);
+      // Check bytes before parsing the current document: a stale form remains a
+      // conflict even when a later version cannot be parsed for editing.
+      assertItemRecordRevision(params.id, expectedRevision, locale);
+      const original = readItemRecordSnapshot(params.id).document;
+      submitted = submittedItemForm(params.id, formData, original);
+      const clouds = parseAndValidateStudioItemSignalClouds(formData, readSignalCloudRecords(locale));
+      if (!clouds.ok) {
+        throw new Error(clouds.diagnostics.map((diagnostic) => diagnostic.message).join(' '));
+      }
 
       const externalCtaHrefSubmitted = formData.has('external_cta_href');
       const externalCtaLabelSubmitted = formData.has('external_cta_label');
@@ -138,13 +221,6 @@ export const actions = {
             }
           : undefined;
 
-      if (externalCtaFieldsSubmitted) {
-        submittedExternalCtaFields = {
-          external_cta_href: externalCtaHref,
-          external_cta_label: externalCtaLabel
-        };
-      }
-
       if (externalCtaFieldsSubmitted && !externalCtaRemoval) {
         for (const issue of getItemExternalCtaIssues(externalCta)) {
           const source = `items.${params.id}.external_cta`;
@@ -167,7 +243,6 @@ export const actions = {
         }
       }
 
-      submittedRelationRows = getStudioItemRelationRows(readSubmittedRelationRows(formData));
       const relations = parseAndValidateStudioItemRelations(formData, params.id, listItemSummaries(), locale);
       assertValidMarkedText([
         { path: `items.${params.id}.title`, value: String(formData.get('title') ?? '') },
@@ -175,74 +250,38 @@ export const actions = {
         { path: `items.${params.id}.description`, value: String(formData.get('description') ?? ''), mode: 'multiline' },
         { path: `items.${params.id}.notice`, value: String(formData.get('notice') ?? ''), mode: 'multiline' }
       ]);
-      const upload = formData.get('image_upload');
-      const galleryUpload = formData.get('gallery_upload');
-      let uploadedGalleryImage = '';
-      let galleryImages = parseStudioItemGalleryFromForm(formData, locale);
-      let coverFields = getStudioItemCoverFields({ images: galleryImages });
-      let imageFile = coverFields.image_file;
-      let imageAlt = coverFields.image_alt;
+      const title = requiredField(formData.get('title'), t('fields.itemTitle'), locale);
+      const description = requiredField(formData.get('description'), t('fields.description'), locale);
+      const meta = parseItemMetaFromForm(formData, locale);
+      const galleryImages = parseStudioItemGalleryFromForm(formData, locale);
+      const coverFields = getStudioItemCoverFields({ images: galleryImages });
+      // No persistent writes occur while either file is validated/read.
+      const uploads = await prepareLocalItemUploads(formData, validateImageUpload, locale);
 
-      if (upload instanceof File && upload.size > 0) {
-        imageFile = await saveItemImageUpload(params.id, upload, locale);
-        galleryImages =
-          syncItemGalleryCover({ images: galleryImages }, imageFile, imageAlt).images ?? galleryImages;
-        coverFields = getStudioItemCoverFields({ images: galleryImages });
-        imageFile = coverFields.image_file;
-        imageAlt = coverFields.image_alt;
+      const item = withStudioItemSignalClouds(withStudioItemRelations({
+        ...original,
+        id: readString(original, 'id', params.id),
+        title,
+        subtitle: optionalField(formData.get('subtitle')),
+        status: optionalField(formData.get('status')),
+        price_mode: optionalField(formData.get('price_mode'), 'hidden'),
+        image_file: coverFields.image_file,
+        image_alt: coverFields.image_alt,
+        images: galleryImages,
+        description,
+        notice: optionalField(formData.get('notice')),
+        meta
+      }, relations), clouds);
+
+      if (externalCtaFieldsSubmitted) {
+        if (externalCta) {
+          item.external_cta = externalCta;
+        } else {
+          delete item.external_cta;
+        }
       }
 
-      try {
-        if (galleryUpload instanceof File && galleryUpload.size > 0) {
-          uploadedGalleryImage = await saveItemGalleryImageUpload(
-            params.id,
-            galleryUpload,
-            locale
-          );
-
-          galleryImages = appendItemGalleryImage(
-            { images: galleryImages },
-            uploadedGalleryImage,
-            optionalField(formData.get('gallery_upload_alt')),
-            optionalField(formData.get('gallery_upload_role'))
-          ).images;
-
-          coverFields = getStudioItemCoverFields({ images: galleryImages });
-          imageFile = coverFields.image_file;
-          imageAlt = coverFields.image_alt;
-        }
-
-        const item = withStudioItemRelations({
-          ...original,
-          id: readString(original, 'id', params.id),
-          title: requiredField(formData.get('title'), t('fields.itemTitle'), locale),
-          subtitle: optionalField(formData.get('subtitle')),
-          status: optionalField(formData.get('status')),
-          price_mode: optionalField(formData.get('price_mode'), 'hidden'),
-          image_file: imageFile,
-          image_alt: imageAlt,
-          images: galleryImages,
-          description: requiredField(formData.get('description'), t('fields.description'), locale),
-          notice: optionalField(formData.get('notice')),
-          meta: parseItemMetaFromForm(formData, locale)
-        }, relations);
-
-        if (externalCtaFieldsSubmitted) {
-          if (externalCta) {
-            item.external_cta = externalCta;
-          } else {
-            delete item.external_cta;
-          }
-        }
-
-        writeItemRecord(params.id, item);
-      } catch (writeError) {
-        if (uploadedGalleryImage) {
-          deleteItemImageUpload(uploadedGalleryImage);
-        }
-
-        throw writeError;
-      }
+      writeItemRecord(params.id, item, expectedRevision, uploads, locale);
 
       const validation = runStructuralValidation();
 
@@ -254,41 +293,35 @@ export const actions = {
         relationAuthoring: getItemRelationAuthoringData()
       };
     } catch (saveError) {
-      const message = saveError instanceof Error ? saveError.message : t('server.saveItemError');
-
-      try {
-        return fail(400, {
-          itemStatus: 'error',
-          itemMessage: message,
-          itemForm: {
-            ...loadItemForm(params.id),
-            ...(submittedExternalCtaFields ?? {}),
-            ...(submittedRelationRows ? { relationRows: submittedRelationRows } : {})
-          },
-          metaSuggestions: listItemMetaSuggestions(),
-          relationAuthoring: getItemRelationAuthoringData()
-        });
-      } catch {
-        return fail(400, {
-          itemStatus: 'error',
-          itemMessage: message
-        });
-      }
+      const conflict = saveError instanceof AuthoringRevisionConflictError;
+      const message = conflict ? t('server.authoringRevisionConflict')
+        : saveError instanceof Error ? saveError.message : t('server.saveItemError');
+      return fail(conflict ? 409 : 400, {
+        itemStatus: 'error',
+        itemMessage: message,
+        requiresReload: conflict || saveError instanceof LocalDocumentRevisionRequiredError,
+        ...(submitted ? { itemForm: submitted, signalCloudState: submitted.signalCloudState } : {})
+      });
     }
   },
 
-  deleteItem: async ({ params }) => {
+  deleteItem: async ({ params, request }) => {
     guardStudio();
 
     const locale = getOperatorLocale();
     const t = getOperatorTranslator();
 
+    let submittedRevision = '';
     try {
       assertContentId(params.id, t('fields.itemId'), locale);
+      const formData = await request.formData();
+      submittedRevision = submittedLocalDocumentRevision(formData);
+      const expectedRevision = readLocalDocumentRevision(formData, locale);
+      assertItemRecordRevision(params.id, expectedRevision, locale);
       const item = readItemRecord(params.id);
       const title = typeof item.title === 'string' ? item.title : params.id;
 
-      deleteItemRecord(params.id, locale);
+      deleteItemRecord(params.id, locale, expectedRevision);
       runStructuralValidation();
 
       redirect(303, `/studio/items?deleted=${encodeURIComponent(title)}`);
@@ -297,31 +330,14 @@ export const actions = {
         throw deleteError;
       }
 
-      const message = deleteError instanceof Error ? deleteError.message : t('server.deleteItemError');
-
-      try {
-        return fail(400, {
-          itemStatus: 'error',
-          itemMessage: message,
-          itemForm: loadItemForm(params.id)
-        });
-      } catch {
-        return fail(400, {
-          itemStatus: 'error',
-          itemMessage: message
-        });
-      }
+      const conflict = deleteError instanceof AuthoringRevisionConflictError;
+      return fail(conflict ? 409 : 400, {
+        itemStatus: 'error',
+        itemMessage: conflict ? t('server.authoringRevisionConflict')
+          : deleteError instanceof Error ? deleteError.message : t('server.deleteItemError'),
+        authoring_revision: submittedRevision,
+        requiresReload: conflict || deleteError instanceof LocalDocumentRevisionRequiredError
+      });
     }
   }
 };
-
-function readSubmittedRelationRows(formData) {
-  const types = formData.getAll('relation_types');
-  const targets = formData.getAll('relation_targets');
-  const labels = formData.getAll('relation_labels');
-  return types.map((type, index) => ({
-    type: String(type),
-    target: String(targets[index] ?? ''),
-    label: String(labels[index] ?? '')
-  }));
-}

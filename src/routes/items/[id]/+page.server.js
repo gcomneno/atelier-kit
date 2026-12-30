@@ -39,7 +39,7 @@ export function load({ params, url }) {
     relatedItems,
     catalog: getCatalogConfig(),
     neighbors: getItemNeighbors(params.id),
-    signalClouds: getSignalClouds(),
+    signalClouds: getSignalClouds(item),
     contact: getContactConfig(),
     socialProfiles: getVisitorBriefSocialProfiles(getSocialConfig().links),
     seo: {

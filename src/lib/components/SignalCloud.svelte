@@ -3,6 +3,7 @@
   import { useVisitorI18n } from '$lib/i18n/visitor-context.js';
   import EditorialText from '$lib/components/EditorialText.svelte';
   import { markedTextToPlainText } from '$lib/marked-text.js';
+  import { readVisitorSignalOption, visitorSignalStorageKey } from '$lib/visitor-signal-state.js';
 
   /**
    * @typedef {{ id: string, label: string }} SignalOption
@@ -19,8 +20,10 @@
 
   /** @type {string | null} */
   let selectedOptionId = null;
+  let mounted = false;
 
-  $: storageKey = `atelier-kit:signals:${itemId}:${cloud.id}`;
+  $: storageKey = visitorSignalStorageKey(itemId, cloud.id);
+  $: selectedOptionId = readVisitorSignalOption(itemId, cloud, mounted ? localStorage : null)?.id ?? null;
   $: headingId = `signal-cloud-${itemId}-${cloud.id}-heading`;
   $: hintId = `signal-cloud-${itemId}-${cloud.id}-hint`;
   $: selectedOption = cloud.options.find((option) => option.id === selectedOptionId);
@@ -29,11 +32,7 @@
     : t('signalCloud.noSelection');
 
   onMount(() => {
-    const savedOptionId = localStorage.getItem(storageKey);
-
-    if (savedOptionId && cloud.options.some((option) => option.id === savedOptionId)) {
-      selectedOptionId = savedOptionId;
-    }
+    mounted = true;
   });
 
   /**

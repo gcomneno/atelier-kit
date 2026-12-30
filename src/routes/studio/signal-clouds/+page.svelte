@@ -50,11 +50,13 @@
     use:enhance={() => studioFormEnhanceDirty(dirtyControl)}
     class="studio-form"
   >
+    <input type="hidden" name="authoring_revision" value={form?.authoring_revision ?? data.authoring_revision} />
     <StudioFormLegend />
 
     {#each clouds as cloud, cloudIndex}
       <fieldset>
         <legend>{cloud.id}</legend>
+        <input type="hidden" name={`cloud_${cloudIndex}_id`} value={cloud.id} />
 
         <label class="checkbox">
           <input
@@ -76,6 +78,7 @@
         </label>
 
         {#each cloud.options as option, optionIndex}
+          <input type="hidden" name={`cloud_${cloudIndex}_option_${optionIndex}_id`} value={option.id} />
           <label>
             <StudioFieldLabel label={t('studio.signals.answer', { id: option.id })} optional />
             <MarkedTextField
@@ -150,6 +153,7 @@
           name="cloud_id"
           value={cloud.id}
           formaction="?/removeCloud"
+          disabled={form?.requiresReload}
           onclick={(event) => {
             if (!confirmRemove(cloud.id)) {
               event.preventDefault();
@@ -162,9 +166,12 @@
     {/each}
 
     <FormActions>
-      <Button type="submit" disabled={!isDirty}>{t('studio.signals.save')}</Button>
+      <Button type="submit" disabled={!isDirty || form?.requiresReload}>{t('studio.signals.save')}</Button>
     </FormActions>
 
+    {#if form?.requiresReload}
+      <a href="/studio/signal-clouds" data-sveltekit-reload>{t('server.authoringReload')}</a>
+    {/if}
     <StudioFormStatus message={form?.cloudMessage} status={form?.cloudStatus} />
   </form>
 </Surface>

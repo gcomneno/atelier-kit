@@ -7,6 +7,7 @@
   import StudioFormStatus from '$lib/components/AtelierFormStatus.svelte';
   import StudioItemGalleryFields from '$lib/components/StudioItemGalleryFields.svelte';
   import StudioItemMetaFields from '$lib/components/StudioItemMetaFields.svelte';
+  import StudioItemSignalCloudFields from '$lib/components/StudioItemSignalCloudFields.svelte';
   import StudioItemRelationFields from '$lib/components/StudioItemRelationFields.svelte';
   import { useI18n } from '$lib/i18n/context.js';
   import { studioFormDirty, studioFormEnhanceDirty } from '$lib/studio-form-dirty.js';
@@ -16,6 +17,7 @@
 
   const t = useI18n();
 
+  /** @type {import('./$types').PageProps} */
   let { data, form } = $props();
 
   const itemForm = $derived(form?.itemForm ?? data.itemForm);
@@ -27,6 +29,8 @@
   let metaRows = $state([]);
   /** @type {Array<{ type: string, target: string, label: string }>} */
   let relationRows = $state([]);
+  /** @type {import('$lib/studio-item-signal-clouds.js').StudioItemSignalCloudSubmittedState} */
+  let signalCloudState = $derived(form?.signalCloudState ?? itemForm.signalCloudState);
   let isDirty = $state(false);
   /** @type {import('$lib/studio-form-dirty.js').StudioFormDirtyControl} */
   const dirtyControl = {};
@@ -85,6 +89,7 @@
     use:enhance={() => studioFormEnhanceDirty(dirtyControl)}
     class="studio-form"
   >
+    <input type="hidden" name="authoring_revision" value={form?.authoring_revision ?? itemForm.authoring_revision} />
     <StudioFormLegend />
 
     <div class="image-preview">
@@ -115,12 +120,12 @@
       <div class="gallery-upload-meta">
         <label>
           <StudioFieldLabel label={t('studio.itemsEdit.galleryAlt')} optional />
-          <input name="gallery_upload_alt" />
+          <input name="gallery_upload_alt" value={itemForm.gallery_upload_alt ?? ''} />
         </label>
 
         <label>
           <StudioFieldLabel label={t('studio.itemsEdit.galleryRole')} optional />
-          <input name="gallery_upload_role" />
+          <input name="gallery_upload_role" value={itemForm.gallery_upload_role ?? ''} />
         </label>
       </div>
     </div>
@@ -192,6 +197,8 @@
       {dirtyControl}
     />
 
+    <StudioItemSignalCloudFields registry={data.signalCloudRegistry} bind:state={signalCloudState} {dirtyControl} />
+
     <StudioItemRelationFields
       bind:rows={relationRows}
       targets={data.relationAuthoring.targets}
@@ -201,17 +208,22 @@
     />
 
     <FormActions>
-      <Button type="submit" disabled={!isDirty}>{t('studio.itemsEdit.save')}</Button>
+      <Button type="submit" disabled={!isDirty || form?.requiresReload}>{t('studio.itemsEdit.save')}</Button>
       <a class="secondary-link" href="/studio/items">{t('studio.itemsEdit.back')}</a>
     </FormActions>
 
+    {#if form?.requiresReload}
+      <a href={`/studio/items/${itemForm.id}`} data-sveltekit-reload>{t('server.authoringReload')}</a>
+    {/if}
     <StudioFormStatus message={form?.itemMessage} status={form?.itemStatus} />
   </form>
 
   <form method="POST" action="?/deleteItem" class="danger-zone" use:enhance>
+    <input type="hidden" name="authoring_revision" value={form?.authoring_revision ?? itemForm.authoring_revision} />
     <Button variant="danger"
       type="submit"
       class="remove-button"
+      disabled={form?.requiresReload}
       onclick={(event) => {
         if (!confirmDelete()) {
           event.preventDefault();

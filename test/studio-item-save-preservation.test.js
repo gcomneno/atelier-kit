@@ -137,11 +137,13 @@ test('Studio item edits preserve non-form fields and valid manual ordering', asy
       ['preserved-order', 'Ordered after'],
       ['without-order', 'Unordered after']
     ]) {
+      const body = editForm(title);
+      body.set('authoring_revision', studioPage.load({ params: { id } }).itemForm.authoring_revision);
       const response = await studioPage.actions.saveItem({
         params: { id },
         request: new Request(`http://localhost/studio/items/${id}`, {
           method: 'POST',
-          body: editForm(title)
+          body
         })
       });
 

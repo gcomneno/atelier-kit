@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse, stringify } from 'yaml';
+import { authoringRevision } from '../src/lib/server/authoring-repository.js';
 
 const kitRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -70,6 +71,9 @@ function editForm(options = {}) {
   } = options;
 
   const form = new FormData();
+  form.set('authoring_revision', authoringRevision(fs.readFileSync(
+    path.join(process.cwd(), 'content/items/cta-item.yaml')
+  )));
 
   for (const [name, value] of Object.entries({
     title,

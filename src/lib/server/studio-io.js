@@ -12,7 +12,7 @@ import {
   normalizeItemPreset,
   titleFromItemId
 } from '$lib/item-presets.js';
-import { buildItemGalleryImageFilename } from '$lib/studio-item-gallery.js';
+import { assertLocalDocumentRevision, readLocalYamlSnapshot, persistLocalItem } from './local-item-authoring.js';
 export { applySignalCloudsFromForm } from '$lib/studio-signal-clouds.js';
 import {
   collectMetaSuggestions,
@@ -21,6 +21,8 @@ import {
   parseMetaRowsFromForm
 } from '$lib/item-meta.js';
 import { translate } from '$lib/i18n/index.js';
+import { getOperatorLocale } from '$lib/i18n/server.js';
+import { identifyRemovedSignalClouds, inspectSignalCloudDeletionReferences } from '$lib/signal-cloud-referential-integrity.js';
 import { MAX_CATALOG_HOME_LIMIT } from '$lib/layout-presets.js';
 import { collectItemRelationTypeSuggestions, withStudioItemRelations } from '$lib/studio-item-relations.js';
 import { buildAboutData, loadAboutFormData } from '$lib/about-config.js';
@@ -205,13 +207,26 @@ export function writeItemSortOrders(orderedIds, locale = 'en') {
     }
   }
 
+  // Sorting patches fresh synchronous snapshots, retaining current associations
+  // and changing the byte revisions held by already-open edit/delete forms.
   normalized.forEach((id, index) => {
-    const item = readItemRecord(id);
+    const { document: item, revision } = readItemRecordSnapshot(id);
     writeItemRecord(id, {
       ...item,
       sort_order: (index + 1) * 10
-    });
+    }, revision, null, locale);
   });
+}
+
+/** @param {string} id @returns {{ document: Record<string, unknown>, revision: string }} */
+export function readItemRecordSnapshot(id) {
+  return readLocalYamlSnapshot(LOCAL_AUTHORING_REPOSITORY, recordPath('content/items', id));
+}
+
+/** @param {string} id @param {string} expectedRevision @param {string} [locale] */
+export function assertItemRecordRevision(id, expectedRevision, locale = 'en') {
+  assertLocalDocumentRevision(expectedRevision, locale);
+  LOCAL_AUTHORING_REPOSITORY.assertExpectedRevision(recordPath('content/items', id), expectedRevision);
 }
 
 export function readItemRecord(id) {
@@ -235,11 +250,7 @@ export function createItemRecord(input, locale = 'en') {
   const title = requiredField(String(input.title ?? ''), translate('fields.itemTitle', locale), locale).trim() || titleFromItemId(id);
   const preset = normalizeItemPreset(String(input.preset ?? 'default'));
 
-  if (itemRecordExists(id)) {
-    throw new Error(translate('errors.itemExists', locale, { id }));
-  }
-
-  mkdirSync(path.join(ROOT, 'content/items'), { recursive: true });
+  LOCAL_AUTHORING_REPOSITORY.assertExpectedRevision(recordPath('content/items', id), null);
 
   let item = buildNewItemRecord(id, title, preset, {
     description:
@@ -251,7 +262,7 @@ export function createItemRecord(input, locale = 'en') {
 
   item = withStudioItemRelations(item, Array.isArray(input.relations) ? input.relations : []);
 
-  writeItemRecord(id, item);
+  writeItemRecord(id, item, null, null, locale);
 
   return item;
 }
@@ -261,17 +272,17 @@ export function listItemPresetOptions() {
 }
 
 /**
+ * Final synchronous Local write. Null revision explicitly enforces creation absence.
  * @param {string} id
  * @param {Record<string, unknown>} item
+ * @param {string | null} expectedRevision
+ * @param {import('./local-item-authoring.js').PreparedItemUploads | null} [uploads]
+ * @param {string} [locale]
+ * @returns {Record<string, unknown>}
  */
-export function writeItemRecord(id, item) {
-  assertValidMarkedText([
-    { path: `items.${id}.title`, value: item.title },
-    { path: `items.${id}.subtitle`, value: item.subtitle },
-    { path: `items.${id}.description`, value: item.description, mode: 'multiline' },
-    { path: `items.${id}.notice`, value: item.notice, mode: 'multiline' }
-  ]);
-  writeProjectYaml(recordPath('content/items', id), item);
+export function writeItemRecord(id, item, expectedRevision, uploads = null, locale = 'en') {
+  assertContentId(id, translate('fields.itemId', locale), locale);
+  return persistLocalItem(LOCAL_AUTHORING_REPOSITORY, id, item, expectedRevision, uploads, locale);
 }
 
 /**
@@ -308,26 +319,14 @@ export function listCollectionsReferencingItem(itemId) {
 
 /**
  * @param {string} id
+ * @param {string} locale
+ * @param {string} expectedRevision
  */
-function deleteItemImageFiles(id) {
-  const imagesDir = path.join(ROOT, 'static/images/items');
-
-  for (const extension of IMAGE_EXTENSIONS) {
-    const normalized = extension === 'jpeg' ? 'jpg' : extension;
-    const absolutePath = path.join(imagesDir, `${id}.${normalized}`);
-
-    if (existsSync(absolutePath)) {
-      unlinkSync(absolutePath);
-    }
-  }
-}
-
-/**
- * @param {string} id
- * @param {string} [locale]
- */
-export function deleteItemRecord(id, locale = 'en') {
+export function deleteItemRecord(id, locale = 'en', expectedRevision) {
   assertContentId(id, translate('fields.itemId', locale), locale);
+  assertLocalDocumentRevision(expectedRevision, locale);
+  const relativePath = recordPath('content/items', id);
+  LOCAL_AUTHORING_REPOSITORY.assertExpectedRevision(relativePath, expectedRevision);
 
   if (!itemRecordExists(id)) {
     throw new Error(translate('errors.itemNotFound', locale));
@@ -343,9 +342,17 @@ export function deleteItemRecord(id, locale = 'en') {
     );
   }
 
-  const itemPath = path.join(ROOT, recordPath('content/items', id));
-  unlinkSync(itemPath);
-  deleteItemImageFiles(id);
+  /** @type {import('./local-item-authoring.js').LocalChange[]} */
+  const changes = [{ type: 'delete', path: relativePath }];
+  for (const extension of new Set([...IMAGE_EXTENSIONS].map((value) => value === 'jpeg' ? 'jpg' : value))) {
+    const imagePath = `static/images/items/${id}.${extension}`;
+    if (LOCAL_AUTHORING_REPOSITORY.revision(imagePath) !== null) {
+      changes.push({ type: 'delete', path: imagePath });
+    }
+  }
+  LOCAL_AUTHORING_REPOSITORY.applyChanges(changes, {
+    expectedRevision: LOCAL_AUTHORING_REPOSITORY.revisionForPaths(changes.map((change) => change.path))
+  });
 }
 
 export function listCollectionSummaries() {
@@ -599,87 +606,6 @@ export function validateImageUpload(file, locale = 'en') {
   }
 
   return imageExtensionFromName(file.name, locale);
-}
-
-/**
- * @param {string} id
- * @param {File} file
- * @param {string} [locale]
- */
-export async function saveItemImageUpload(id, file, locale = 'en') {
-  assertContentId(id, translate('fields.itemId', locale), locale);
-
-  if (!(file instanceof File) || file.size === 0) {
-    throw new Error(translate('errors.imageRequired', locale));
-  }
-
-  if (file.size > MAX_IMAGE_BYTES) {
-    throw new Error(translate('errors.imageSize', locale));
-  }
-
-  const extension = imageExtensionFromName(file.name, locale);
-  const imagesDir = path.join(ROOT, 'static/images/items');
-  mkdirSync(imagesDir, { recursive: true });
-
-  const filename = `${id}.${extension}`;
-  const absolutePath = path.join(imagesDir, filename);
-  const buffer = Buffer.from(await file.arrayBuffer());
-  writeFileSync(absolutePath, buffer);
-
-  return `/images/items/${filename}`;
-}
-
-/**
- * @param {string} id
- * @param {File} file
- * @param {string} [locale]
- */
-export async function saveItemGalleryImageUpload(id, file, locale = 'en') {
-  assertContentId(id, translate('fields.itemId', locale), locale);
-
-  if (!(file instanceof File) || file.size === 0) {
-    throw new Error(translate('errors.imageRequired', locale));
-  }
-
-  if (file.size > MAX_IMAGE_BYTES) {
-    throw new Error(translate('errors.imageSize', locale));
-  }
-
-  const extension = imageExtensionFromName(file.name, locale);
-  const imagesDir = path.join(ROOT, 'static/images/items');
-  mkdirSync(imagesDir, { recursive: true });
-
-  const filename = buildItemGalleryImageFilename(id, extension, (candidate) =>
-    existsSync(path.join(imagesDir, candidate))
-  );
-  const absolutePath = path.join(imagesDir, filename);
-  const buffer = Buffer.from(await file.arrayBuffer());
-  writeFileSync(absolutePath, buffer);
-
-  return `/images/items/${filename}`;
-}
-
-/**
- * Removes an item image previously written by Studio when a later save step fails.
- *
- * @param {string} imagePath
- */
-export function deleteItemImageUpload(imagePath) {
-  if (typeof imagePath !== 'string' || !imagePath.startsWith('/images/items/')) {
-    return;
-  }
-
-  const filename = path.basename(imagePath);
-
-  if (filename !== imagePath.slice('/images/items/'.length)) {
-    return;
-  }
-
-  const absolutePath = path.join(ROOT, 'static/images/items', filename);
-
-  if (existsSync(absolutePath)) {
-    unlinkSync(absolutePath);
-  }
 }
 
 /**
@@ -1205,6 +1131,19 @@ export function writeAboutForm(aboutForm, locale = 'en') {
   writeProjectYaml('config/about.yaml', buildAboutData(existing, aboutForm));
 }
 
+/** @param {string} [locale] @returns {{ clouds: unknown[], revision: string }} */
+export function readSignalCloudSnapshot(locale = 'en') {
+  const { document, revision } = readLocalYamlSnapshot(LOCAL_AUTHORING_REPOSITORY, 'config/signal-clouds.yaml');
+  if (!Array.isArray(document.signal_clouds)) throw new Error(translate('errors.missingSignalClouds', locale));
+  return { clouds: document.signal_clouds, revision };
+}
+
+/** @param {string} expectedRevision @param {string} [locale] */
+export function assertSignalCloudRevision(expectedRevision, locale = 'en') {
+  assertLocalDocumentRevision(expectedRevision, locale);
+  LOCAL_AUTHORING_REPOSITORY.assertExpectedRevision('config/signal-clouds.yaml', expectedRevision);
+}
+
 export function readSignalCloudRecords(locale = 'en') {
   const data = readProjectYaml('config/signal-clouds.yaml');
   const clouds = data.signal_clouds;
@@ -1218,8 +1157,61 @@ export function readSignalCloudRecords(locale = 'en') {
 
 /**
  * @param {unknown[]} clouds
+ * @param {string | undefined} locale Defaults to the configured operator locale on errors.
+ * @param {string} expectedRevision
  */
-export function writeSignalCloudRecords(clouds) {
+export function writeSignalCloudRecords(clouds, locale, expectedRevision) {
+  assertSignalCloudRevision(expectedRevision, locale ?? getOperatorLocale());
+  const reject = (key, params = {}) => {
+    throw new Error(translate(key, locale ?? getOperatorLocale(), params));
+  };
+  let current;
+  try {
+    current = readSignalCloudRecords(locale);
+  } catch {
+    reject('server.cloudDeletionRegistryUnreadable');
+  }
+  const deletion = identifyRemovedSignalClouds(current, clouds);
+  if (deletion.diagnostics.length > 0) {
+    reject('server.cloudDeletionRegistryInvalid', {
+      ids: [...new Set([...deletion.removedIds, ...deletion.diagnostics.flatMap(
+        (diagnostic) => diagnostic.cloudId ? [diagnostic.cloudId] : []
+      )])].join(', ') || 'config/signal-clouds.yaml'
+    });
+  }
+  if (deletion.removedIds.length > 0) {
+    let filenames;
+    try {
+      // Canonical discovery: direct children, .yaml only, deterministic order.
+      // Missing/inaccessible directories cannot establish deletion safety.
+      filenames = readdirSync(path.join(ROOT, 'content/items'))
+        .filter((filename) => filename.endsWith('.yaml')).sort();
+    } catch {
+      reject('server.cloudDeletionSourceUnreadable', { source: 'content/items' });
+    }
+    const sources = [];
+    for (const filename of filenames) {
+      const source = `content/items/${filename}`;
+      try {
+        sources.push({ source, item: readProjectYaml(source) });
+      } catch {
+        reject('server.cloudDeletionSourceUnreadable', { source });
+      }
+    }
+    const inspection = inspectSignalCloudDeletionReferences(deletion.removedIds, current, sources);
+    const problems = [
+      ...inspection.references.map(({ cloudId, source }) =>
+        translate('server.cloudDeletionReferenced', locale ?? getOperatorLocale(), { cloudId, source })),
+      ...inspection.diagnostics.map(({ source, issues }) =>
+        translate('server.cloudDeletionAssociationInvalid', locale ?? getOperatorLocale(), {
+          source,
+          indexes: issues.map((issue) => issue.index === undefined ? 'signal_clouds' : `signal_clouds[${issue.index}]`).join(', ')
+        }))
+    ];
+    if (problems.length > 0) {
+      reject('server.cloudDeletionBlocked', { ids: deletion.removedIds.join(', '), details: problems.join('\n') });
+    }
+  }
   assertValidMarkedText(clouds.flatMap((cloud, index) => [
     { path: `signal_clouds.${index}.question`, value: cloud?.question },
     { path: `signal_clouds.${index}.hint`, value: cloud?.hint },
@@ -1229,5 +1221,8 @@ export function writeSignalCloudRecords(clouds) {
     { path: `signal_clouds.${index}.faq.answer`, value: cloud?.faq?.answer, mode: 'multiline' },
     { path: `signal_clouds.${index}.faq.group`, value: cloud?.faq?.group }
   ]));
-  writeProjectYaml('config/signal-clouds.yaml', { signal_clouds: clouds });
+  const changes = [{ type: 'text', path: 'config/signal-clouds.yaml', content: `${stringify({ signal_clouds: clouds }).trim()}\n` }];
+  LOCAL_AUTHORING_REPOSITORY.applyChanges(changes, {
+    expectedRevision: LOCAL_AUTHORING_REPOSITORY.revisionForPaths(['config/signal-clouds.yaml'])
+  });
 }

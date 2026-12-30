@@ -752,6 +752,35 @@ export default {
       deleteConfirm:
         'Delete item “{title}” ({id})? This removes the YAML file and any uploaded photo. You cannot undo this from Studio.'
     },
+    itemSignalClouds: {
+      title: 'Item Signal Clouds',
+      hint: 'Use the global enabled clouds, choose an ordered list for this item, or show no clouds.',
+      mode: 'Signal Cloud mode',
+      inherit: 'Inherit global clouds',
+      custom: 'Custom selection',
+      none: 'No clouds',
+      chooseMode: 'Choose a mode',
+      invalidMode: 'The recovered mode is invalid. Choose an explicit mode to correct it.',
+      orderHint: 'Choose existing definitions, including disabled ones. Move selections up or down to set their public order. Disabled clouds are retained but hidden from visitors.',
+      empty: 'Custom mode requires at least one cloud. Add a cloud or choose another mode.',
+      selection: 'Cloud {position}',
+      add: 'Add a cloud',
+      choose: 'Choose an existing cloud',
+      disabled: 'Disabled',
+      recovered: 'Recovered value: {value}',
+      correct: 'Replace this selection with an existing cloud or remove it.',
+      moveUp: 'Move cloud {position} up',
+      moveDown: 'Move cloud {position} down',
+      remove: 'Remove cloud {position}',
+      draft: 'Custom selections are kept in this unsaved draft. Return to Custom to review or correct them; they are submitted only in Custom mode.',
+      errors: {
+        'reference-not-string': 'The recovered value is not a text ID.',
+        'reference-blank': 'The recovered ID is blank.',
+        'reference-unknown': 'This cloud is missing from the global definitions.',
+        'reference-duplicate': 'This cloud is selected more than once.',
+        'registry-identity-ambiguous': 'Global definitions contain ambiguous IDs. Correct the global definitions before saving a custom selection.'
+      }
+    },
     itemRelations: {
       title: 'Item relationships',
       hint: 'Connect this item to another catalog item. Search by title or id; the stable item id is saved.',
@@ -948,6 +977,10 @@ export default {
     aboutTitle: 'About page title'
   },
   server: {
+    authoringRevisionRequired: 'A valid form revision is required. Copy your edits, reload the page and reconcile before retrying. Uploaded files may need to be selected again.',
+    authoringRevisionConflict: 'This document changed or was deleted after this form loaded. Your submitted edits are preserved. Copy them, reload the page and reconcile with the current version before retrying. Uploaded files may need to be selected again.',
+    authoringCreationConflict: 'An Item with this ID was created while this form was open. Your submitted values are preserved. Reload and review that Item, or choose another ID. Uploaded files may need to be selected again.',
+    authoringReload: 'Reload the page to reconcile',
     saveSuccess: 'Saved successfully. Structural validation passed. Refresh the preview tab to see changes.',
     saveValidationProblem: 'Saved, but validation reported a problem:\n{output}',
     saveSiteError: 'Could not save site settings.',
@@ -965,6 +998,12 @@ export default {
     saveCatalogError: 'Could not save catalog settings.',
     saveCloudsError: 'Could not save Signal Clouds.',
     removeCloudError: 'Could not remove signal.',
+    cloudDeletionRegistryUnreadable: 'Cannot verify Cloud deletion: config/signal-clouds.yaml is unreadable or malformed. Restore a valid registry and retry.',
+    cloudDeletionRegistryInvalid: 'Cannot verify Cloud deletion ({ids}): registry identities are malformed or ambiguous. Resolve the identities and retry.',
+    cloudDeletionSourceUnreadable: 'Cannot verify Cloud deletion: {source} is unreadable or malformed. Restore a readable YAML object and retry.',
+    cloudDeletionReferenced: 'Cloud "{cloudId}" is referenced by {source}. Remove its explicit association before deleting the Cloud, or disable the Cloud instead.',
+    cloudDeletionAssociationInvalid: 'Cannot verify {source}: invalid associations at {indexes}. Correct the associations and retry.',
+    cloudDeletionBlocked: 'Cannot delete Clouds ({ids}).\n{details}',
     cloudRemoved: 'Signal removed. Refresh the preview to confirm item pages.',
     saveItemError: 'Could not save item.',
     saveItemNamesError: 'Could not save item names.',

@@ -6,6 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { pathToFileURL } from 'node:url';
 import { parse, stringify } from 'yaml';
+import { authoringRevision } from '../src/lib/server/authoring-repository.js';
 
 /** @typedef {{ id: string, title: string, image_file: string, image_alt: string, description: string }} ItemFixture */
 /** @typedef {{ type: string, target: string, label?: string }} ItemRelation */
@@ -63,9 +64,13 @@ test('relations flow through loading, validation and Studio authoring', async ()
     /**
      * @param {Array<ItemRelation>} relations
      * @param {Record<string, string>} [overrides]
+     * @param {string} [id]
      */
-    const editForm = (relations, overrides = {}) => {
+    const editForm = (relations, overrides = {}, id = 'created-item') => {
       const form = new FormData();
+      form.set('authoring_revision', authoringRevision(fs.readFileSync(
+        path.join(root, `content/items/${id}.yaml`)
+      )));
       for (const [name, value] of Object.entries({
         title: 'Saved item', subtitle: '', status: 'draft', price_mode: 'hidden',
         description: 'Saved description', notice: '', ...overrides
@@ -195,7 +200,7 @@ test('relations flow through loading, validation and Studio authoring', async ()
     );
     const form = editForm([
       { type: ' related-to ', target: ' legacy-item ', label: ' Earlier item ' }
-    ], { title: 'Related saved' });
+    ], { title: 'Related saved' }, 'related-item');
     const response = await studioPage.actions.saveItem({
       params: { id: 'related-item' },
       request: new Request('http://localhost/studio/items/related-item', { method: 'POST', body: form })

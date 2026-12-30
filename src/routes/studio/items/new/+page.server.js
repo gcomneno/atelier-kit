@@ -1,26 +1,37 @@
-// @ts-nocheck
-
 import { fail, isRedirect, redirect } from '@sveltejs/kit';
 import { guardStudio } from '$lib/server/studio-guard.js';
 import {
-  createItemRecord,
+  assertContentId,
+  readSignalCloudRecords,
+  requiredField,
   getItemRelationAuthoringData,
   listItemSummaries,
   runStructuralValidation,
-  saveItemImageUpload,
+  validateImageUpload,
   validationMessage,
   writeItemRecord
 } from '$lib/server/studio-io.js';
-import { getStudioItemRelationRows, parseAndValidateStudioItemRelations } from '$lib/studio-item-relations.js';
+import { AuthoringRevisionConflictError } from '$lib/server/authoring-repository.js';
+import { formString, submittedRows, prepareLocalItemUploads } from '$lib/server/local-item-authoring.js';
+import { parseAndValidateStudioItemRelations, withStudioItemRelations } from '$lib/studio-item-relations.js';
 import { localizedItemPresets } from '$lib/i18n/index.js';
 import { getOperatorLocale, getOperatorTranslator } from '$lib/i18n/server.js';
-import { titleFromItemId } from '$lib/item-presets.js';
+import { buildNewItemRecord, titleFromItemId } from '$lib/item-presets.js';
+import { assertValidMarkedText } from '$lib/marked-text.js';
+import { parseAndValidateStudioItemSignalClouds, withStudioItemSignalClouds } from '$lib/studio-item-signal-clouds.js';
 
+/** @type {import('./$types').PageServerLoad} */
 export function load() {
   guardStudio();
   const locale = getOperatorLocale();
+  /** @type {Array<{ id: string, question: string, enabled?: boolean }>} */
+  const signalCloudRegistry = readSignalCloudRecords(locale);
+  /** @type {import('$lib/studio-item-signal-clouds.js').StudioItemSignalCloudSubmittedState} */
+  const signalCloudState = { submitted: true, modeValues: ['inherit'], ids: [] };
 
   return {
+    signalCloudRegistry,
+    signalCloudState,
     presets: localizedItemPresets(locale),
     defaultPreset: 'default',
     relationAuthoring: getItemRelationAuthoringData()
@@ -35,37 +46,40 @@ export const actions = {
     const locale = getOperatorLocale();
     const t = getOperatorTranslator();
     const formData = await request.formData();
-    const id = String(formData.get('id') ?? '').trim();
-    const titleInput = String(formData.get('title') ?? '').trim();
-    const title = titleInput || titleFromItemId(id);
-    const preset = String(formData.get('preset') ?? 'default');
-    const description = String(formData.get('description') ?? '');
-    const relationRows = getStudioItemRelationRows(parseRelationRowsSafely(formData));
-    const form = { id, title, preset, description, relationRows };
+    const submittedId = formString(formData, 'id');
+    const id = submittedId.trim();
+    const titleInput = formString(formData, 'title');
+    const title = titleInput.trim() || titleFromItemId(id);
+    const preset = formString(formData, 'preset', 'default');
+    const description = formString(formData, 'description');
+    const relationRows = submittedRows(formData, ['relation_types', 'relation_targets', 'relation_labels'])
+      .map(([type, target, label]) => ({ type, target, label }));
+    // Capture transport state even if loading the registry subsequently fails.
+    const signalCloudState = parseAndValidateStudioItemSignalClouds(formData, []).state;
+    const form = { id: submittedId, title: titleInput, preset, description, relationRows, signalCloudState };
 
     try {
-      const relations = parseAndValidateStudioItemRelations(formData, id, listItemSummaries(), locale);
-      const item = createItemRecord(
-        {
-          id,
-          title,
-          preset,
-          description,
-          relations
-        },
-        locale
-      );
-
-      const upload = formData.get('image_upload');
-
-      if (upload instanceof File && upload.size > 0) {
-        const imageFile = await saveItemImageUpload(id, upload, locale);
-        writeItemRecord(id, {
-          ...item,
-          image_file: imageFile
-        });
+      const clouds = parseAndValidateStudioItemSignalClouds(formData, readSignalCloudRecords(locale));
+      if (!clouds.ok) {
+        throw new Error(clouds.diagnostics.map((diagnostic) => diagnostic.message).join(' '));
       }
+      const relations = parseAndValidateStudioItemRelations(formData, id, listItemSummaries(), locale);
+      assertContentId(id, t('fields.itemId'), locale);
+      requiredField(title, t('fields.itemTitle'), locale);
 
+      const draft = buildNewItemRecord(id, title, preset, {
+        description: description.trim() || undefined
+      });
+      assertValidMarkedText([
+        { path: `items.${id}.title`, value: draft.title },
+        { path: `items.${id}.subtitle`, value: draft.subtitle },
+        { path: `items.${id}.description`, value: draft.description, mode: 'multiline' },
+        { path: `items.${id}.notice`, value: draft.notice, mode: 'multiline' }
+      ]);
+
+      const item = withStudioItemSignalClouds(withStudioItemRelations(draft, relations), clouds);
+      const uploads = await prepareLocalItemUploads(formData, validateImageUpload, locale);
+      writeItemRecord(id, item, null, uploads, locale);
       const validation = runStructuralValidation();
 
       if (!validation.ok) {
@@ -82,18 +96,13 @@ export const actions = {
         throw error;
       }
 
-      return fail(400, {
+      const conflict = error instanceof AuthoringRevisionConflictError;
+      return fail(conflict ? 409 : 400, {
         createStatus: 'error',
-        createMessage: error instanceof Error ? error.message : t('server.createItemError'),
+        createMessage: conflict ? t('server.authoringCreationConflict')
+          : error instanceof Error ? error.message : t('server.createItemError'),
         form
       });
     }
   }
 };
-
-function parseRelationRowsSafely(formData) {
-  const types = formData.getAll('relation_types');
-  const targets = formData.getAll('relation_targets');
-  const labels = formData.getAll('relation_labels');
-  return types.map((type, index) => ({ type: String(type), target: String(targets[index] ?? ''), label: String(labels[index] ?? '') }));
-}

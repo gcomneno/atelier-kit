@@ -4,6 +4,27 @@ All notable changes to Atelier-Kit will be documented in this file.
 
 ## Unreleased
 
+## v0.6.0 - 2026-12-30
+
+### Added
+
+- Item-scoped Signal Clouds with explicit inheritance, ordered selection and empty associations, plus Local Studio editing and validation (ADR-0013, #388).
+- Linux Desktop lifecycle management with ownership-aware readiness, controlled shutdown and retryable cleanup.
+
+### Changed
+
+- Extend shared Giada UI usage and document operator handoff, maintenance and upgrade boundaries.
+- Qualify the Node 24 toolchain and add native lifecycle CI coverage.
+
+### Security
+
+- Patch root Vite to 8.1.7 and Desktop Vite to 6.4.6 (#389).
+
+### Validation and limits
+
+- CI and Native Desktop lifecycle passed on main after #389.
+- Linux lifecycle is the qualified platform. Windows hardening remains suspended; macOS qualification is backlog. No expansion of Hosted or Demo write authority.
+
 ## v0.5.1 - 2026-08-25
 
 ### Changed

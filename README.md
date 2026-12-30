@@ -66,7 +66,7 @@ Opens `http://127.0.0.1:5173/studio` on localhost only. Studio writes directly t
 
 ## Current release
 
-Latest official release: **v0.5.1** — a patch release improving Visitor News theme contrast and mobile sidebar readability, while formalizing the canonical Atelier-Kit commercial delivery package.
+Latest official release: **v0.6.0** — item-scoped Signal Clouds, Linux Desktop lifecycle hardening, and a patched Vite toolchain. Windows lifecycle hardening and macOS qualification remain incomplete.
 
 See [GitHub Releases](https://github.com/gcomneno/atelier-kit/releases) for highlights and validation notes.
 

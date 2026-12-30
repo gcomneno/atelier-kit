@@ -20,11 +20,29 @@
 
   $: item = /** @type {NonNullable<import('./$types').PageData['item']>} */ (data.item);
   $: signalClouds = data.signalClouds;
+  $: signalCloudEntries = createSignalCloudEntries(signalClouds);
   $: nextItem = data.neighbors?.next ?? null;
   $: previousItem = data.neighbors?.previous ?? null;
   $: itemImages = normalizeItemImages(item);
   $: coverImage = getItemCoverImage(item);
   $: coverIndex = getItemCoverIndex(itemImages);
+
+  /**
+   * Separate render identity from the legacy normalized cloud ID.
+   * @param {import('./$types').PageData['signalClouds']} clouds
+   */
+  function createSignalCloudEntries(clouds) {
+    /** @type {Map<string, number>} */
+    const occurrences = new Map();
+    return clouds.map((cloud) => {
+      const occurrence = occurrences.get(cloud.id) ?? 0;
+      occurrences.set(cloud.id, occurrence + 1);
+      return {
+        cloud,
+        key: JSON.stringify([cloud.id, occurrence])
+      };
+    });
+  }
 
   let descriptionExpanded = false;
   /** @type {HTMLParagraphElement | undefined} */
@@ -309,7 +327,7 @@
         </header>
 
         <div class="visitor-grid">
-          {#each signalClouds as cloud}
+          {#each signalCloudEntries as { cloud, key } (key)}
             <div class="signal-item">
               <SignalCloud itemId={item.id} {cloud} />
             </div>

@@ -37,6 +37,7 @@ import { normalizeMetaHierarchy } from '$lib/item-meta.js';
 import { getItemCoverImage, normalizeItemImages } from '$lib/item-images.js';
 import { normalizeItemExternalCta } from '$lib/item-external-cta.js';
 import { normalizeItemRelations } from '$lib/item-relations.js';
+import { resolveItemSignalClouds } from '$lib/item-signal-clouds.js';
 import { projectFaqEntries } from '$lib/signal-cloud-faq.js';
 import { parseAboutPortrait } from '$lib/about-config.js';
 import {
@@ -485,7 +486,8 @@ export function getFaqEntries() {
   return projectFaqEntries(clouds);
 }
 
-export function getSignalClouds() {
+/** @param {{ signal_clouds?: unknown }} [item] */
+export function getSignalClouds(item) {
   const data = readYaml('/config/signal-clouds.yaml');
   const clouds = data.signal_clouds;
 
@@ -493,7 +495,11 @@ export function getSignalClouds() {
     throw new Error('config/signal-clouds.yaml: missing "signal_clouds" array.');
   }
 
-  return clouds
+  // Resolve against all definitions, including disabled ones. Invalid item
+  // associations yield no clouds through the shared policy, never inheritance.
+  const effectiveClouds = item === undefined ? clouds : resolveItemSignalClouds(item, clouds).clouds;
+
+  return effectiveClouds
     .filter((cloud) => isRecord(cloud) && cloud.enabled !== false)
     .map((cloud, cloudIndex) => {
     const source = `config/signal-clouds.yaml:signal_clouds[${cloudIndex}]`;
@@ -819,6 +825,9 @@ export function getItems() {
         image_alt: coverImage.alt,
         images,
         relations,
+        ...(Object.prototype.hasOwnProperty.call(item, 'signal_clouds')
+          ? { signal_clouds: item.signal_clouds }
+          : {}),
         description: requiredString(item, 'description', source),
         notice: optionalString(item, 'notice'),
         preview: normalizeItemPreview(item.preview),

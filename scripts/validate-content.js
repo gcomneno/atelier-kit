@@ -26,6 +26,7 @@ import { validateSiteAnalyticsConfig } from '../src/lib/site-analytics.js';
 import { getSignalCloudFaqIssues } from '../src/lib/signal-cloud-faq-validation.js';
 import { analyzeCatalogItemRelations, normalizeCatalogItemId } from '../src/lib/item-relations.js';
 import { getItemExternalCtaIssues } from '../src/lib/item-external-cta.js';
+import { resolveItemSignalClouds } from '../src/lib/item-signal-clouds.js';
 
 const ROOT = process.cwd();
 const t = createTranslator(loadOperatorLocale());
@@ -591,6 +592,8 @@ function validateSignalClouds() {
       requireString(option, 'label', `${source}:${cloudId}:${optionId}`);
     }
   }
+
+  return clouds;
 }
 
 
@@ -982,7 +985,7 @@ function validateLegal() {
   }
 }
 
-function validateItems() {
+function validateItems(signalClouds) {
   const itemsDir = path.join(ROOT, 'content/items');
 
   if (!existsSync(itemsDir)) {
@@ -1024,6 +1027,23 @@ function validateItems() {
     }
 
     validateItemImages(item, source);
+
+    if (!Array.isArray(signalClouds)) {
+      if (Object.prototype.hasOwnProperty.call(item, 'signal_clouds')) {
+        fail(`${source}:signal_clouds: Cannot validate associations: config/signal-clouds.yaml registry is unavailable or invalid.`);
+      }
+      continue;
+    }
+
+    for (const diagnostic of resolveItemSignalClouds(item, signalClouds).diagnostics) {
+      const property = `${source}:signal_clouds${diagnostic.index === undefined ? '' : `[${diagnostic.index}]`}`;
+      const context = [];
+      if (diagnostic.firstIndex !== undefined) context.push(`first reference: signal_clouds[${diagnostic.firstIndex}]`);
+      if (diagnostic.registryIndexes) {
+        context.push(`registry entries: ${diagnostic.registryIndexes.map((index) => `config/signal-clouds.yaml:signal_clouds[${index}]`).join(', ')}`);
+      }
+      fail(`${property}: ${diagnostic.message}${context.length ? ` (${context.join('; ')})` : ''}`);
+    }
   }
 
   for (const diagnostic of analyzeCatalogItemRelations(relationRecords)) {
@@ -1176,13 +1196,13 @@ validateSite();
 validateCatalog();
 validateCollectionsEditorial();
 validateAbout();
-validateSignalClouds();
+const signalClouds = validateSignalClouds();
 validateContact();
 validateSocial();
 validateFooter();
 validateLayout();
 validateLegal();
-const itemIds = validateItems();
+const itemIds = validateItems(signalClouds);
 validateCollections(itemIds);
 validateNews();
 

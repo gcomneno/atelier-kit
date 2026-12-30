@@ -8,6 +8,7 @@ import { validateAboutPortraitContent } from '../src/lib/about-config.js';
 import { resolveNewsBodyFormat } from '../src/lib/news-body-format.js';
 import { validateMarkedTextValues } from '../src/lib/marked-text.js';
 import { analyzeCatalogItemRelations, normalizeCatalogItemId } from '../src/lib/item-relations.js';
+import { resolveItemSignalClouds } from '../src/lib/item-signal-clouds.js';
 
 const ROOT = process.cwd();
 const STRICT_MODE = process.argv.includes('--strict');
@@ -428,6 +429,8 @@ function inspectSignalClouds() {
       });
     }
   });
+
+  return data.signal_clouds;
 }
 
 function inspectMetaEntries(source, itemTitle, entries, parentLabel = '') {
@@ -461,7 +464,38 @@ function inspectMetaEntries(source, itemTitle, entries, parentLabel = '') {
   });
 }
 
-function inspectItems() {
+function inspectItemSignalClouds(source, item, registry) {
+  if (!Array.isArray(registry)) {
+    if (Object.prototype.hasOwnProperty.call(item, 'signal_clouds')) {
+      addWarning({
+        source: `${source}:signal_clouds`,
+        title: 'Item Signal Cloud associations',
+        problem: 'Cannot validate associations: config/signal-clouds.yaml registry is unavailable or invalid.',
+        action: 'Restore a valid signal_clouds array in config/signal-clouds.yaml, then run Content Doctor again.'
+      });
+    }
+    return;
+  }
+
+  for (const diagnostic of resolveItemSignalClouds(item, registry).diagnostics) {
+    const property = `signal_clouds${diagnostic.index === undefined ? '' : `[${diagnostic.index}]`}`;
+    const context = [];
+    if (diagnostic.firstIndex !== undefined) context.push(`first reference: signal_clouds[${diagnostic.firstIndex}]`);
+    if (diagnostic.registryIndexes) {
+      context.push(`registry entries: ${diagnostic.registryIndexes.map((index) => `config/signal-clouds.yaml:signal_clouds[${index}]`).join(', ')}`);
+    }
+    const problem = `${diagnostic.message}${context.length ? ` (${context.join('; ')})` : ''}`;
+    addWarning({
+      source: `${source}:${property}`,
+      title: 'Item Signal Cloud associations',
+      problem,
+      action: `Correct ${property} in ${source} using unique, nonblank Cloud IDs from config/signal-clouds.yaml; omit signal_clouds to inherit or use [] to select none.`,
+      technical: problem
+    });
+  }
+}
+
+function inspectItems(signalClouds) {
   const itemsDir = path.join(ROOT, 'content/items');
 
   if (!existsSync(itemsDir)) {
@@ -499,6 +533,8 @@ function inspectItems() {
     if (!item) {
       continue;
     }
+
+    inspectItemSignalClouds(source, item, signalClouds);
 
     const id = normalizeCatalogItemId(item.id);
     relationRecords.push({ id, source, relations: item.relations });
@@ -759,8 +795,8 @@ inspectSite();
 inspectAbout();
 inspectMarkedConfig();
 inspectContact();
-inspectSignalClouds();
-inspectItems();
+const signalClouds = inspectSignalClouds();
+inspectItems(signalClouds);
 inspectCollections();
 inspectNews();
 

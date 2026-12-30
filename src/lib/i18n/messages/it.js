@@ -757,6 +757,35 @@ export default {
       deleteConfirm:
         'Eliminare l\'oggetto «{title}» ({id})? Verranno rimossi il file YAML e l\'eventuale foto caricata. L\'operazione non si può annullare da qui.'
     },
+    itemSignalClouds: {
+      title: 'Signal Cloud dell’oggetto',
+      hint: 'Usa le cloud globali attive, scegli un elenco ordinato per questo oggetto oppure non mostrare cloud.',
+      mode: 'Modalità Signal Cloud',
+      inherit: 'Eredita le cloud globali',
+      custom: 'Selezione personalizzata',
+      none: 'Nessuna cloud',
+      chooseMode: 'Scegli una modalità',
+      invalidMode: 'La modalità recuperata non è valida. Scegli una modalità esplicita per correggerla.',
+      orderHint: 'Scegli definizioni esistenti, incluse quelle disattivate. Sposta le selezioni in alto o in basso per impostare l’ordine pubblico. Le cloud disattivate restano associate ma sono nascoste ai visitatori.',
+      empty: 'La modalità personalizzata richiede almeno una cloud. Aggiungi una cloud o scegli un’altra modalità.',
+      selection: 'Cloud {position}',
+      add: 'Aggiungi una cloud',
+      choose: 'Scegli una cloud esistente',
+      disabled: 'Disattivata',
+      recovered: 'Valore recuperato: {value}',
+      correct: 'Sostituisci questa selezione con una cloud esistente oppure rimuovila.',
+      moveUp: 'Sposta la cloud {position} in alto',
+      moveDown: 'Sposta la cloud {position} in basso',
+      remove: 'Rimuovi la cloud {position}',
+      draft: 'Le selezioni personalizzate restano in questa bozza non salvata. Torna a Personalizzata per controllarle o correggerle; vengono inviate solo in modalità personalizzata.',
+      errors: {
+        'reference-not-string': 'Il valore recuperato non è un ID testuale.',
+        'reference-blank': 'L’ID recuperato è vuoto.',
+        'reference-unknown': 'Questa cloud non è presente nelle definizioni globali.',
+        'reference-duplicate': 'Questa cloud è selezionata più volte.',
+        'registry-identity-ambiguous': 'Le definizioni globali contengono ID ambigui. Correggi le definizioni globali prima di salvare una selezione personalizzata.'
+      }
+    },
     itemRelations: {
       title: 'Relazioni oggetto',
       hint: 'Collega questo oggetto a un altro oggetto del catalogo. Cerca per titolo o id; viene salvato l’id stabile.',
@@ -957,6 +986,10 @@ export default {
     aboutTitle: 'Titolo pagina Chi siamo'
   },
   server: {
+    authoringRevisionRequired: 'È richiesta una revisione valida del modulo. Copia le modifiche, ricarica la pagina e confrontale prima di riprovare. Potrebbe essere necessario selezionare nuovamente i file caricati.',
+    authoringRevisionConflict: 'Il documento è stato modificato o eliminato dopo l’apertura del modulo. Le modifiche inviate sono conservate. Copiale, ricarica la pagina e confrontale con la versione attuale prima di riprovare. Potrebbe essere necessario selezionare nuovamente i file caricati.',
+    authoringCreationConflict: 'Un Item con questo ID è stato creato mentre il modulo era aperto. I valori inviati sono conservati. Ricarica e verifica quell’Item oppure scegli un altro ID. Potrebbe essere necessario selezionare nuovamente i file caricati.',
+    authoringReload: 'Ricarica la pagina per confrontare le modifiche',
     saveSuccess: 'Salvato. Validazione strutturale superata. Aggiorna la scheda anteprima per vedere le modifiche.',
     saveValidationProblem: 'Salvato, ma la validazione ha segnalato un problema:\n{output}',
     saveSiteError: 'Impossibile salvare le impostazioni sito.',
@@ -974,6 +1007,12 @@ export default {
     saveCatalogError: 'Impossibile salvare le impostazioni catalogo.',
     saveCloudsError: 'Impossibile salvare Signal Cloud.',
     removeCloudError: 'Impossibile rimuovere il signal.',
+    cloudDeletionRegistryUnreadable: 'Impossibile verificare la rimozione dei Cloud: config/signal-clouds.yaml è illeggibile o non valido. Ripristina un registro valido e riprova.',
+    cloudDeletionRegistryInvalid: 'Impossibile verificare la rimozione dei Cloud ({ids}): le identità nel registro non sono valide o sono ambigue. Correggi le identità e riprova.',
+    cloudDeletionSourceUnreadable: 'Impossibile verificare la rimozione dei Cloud: {source} è illeggibile o non valido. Ripristina un oggetto YAML leggibile e riprova.',
+    cloudDeletionReferenced: 'Il Cloud "{cloudId}" è referenziato da {source}. Rimuovi la sua associazione esplicita prima di eliminare il Cloud, oppure disattiva il Cloud.',
+    cloudDeletionAssociationInvalid: 'Impossibile verificare {source}: associazioni non valide in {indexes}. Correggi le associazioni e riprova.',
+    cloudDeletionBlocked: 'Impossibile eliminare i Cloud ({ids}).\n{details}',
     cloudRemoved: 'Signal rimosso. Aggiorna l’anteprima per verificare le pagine degli oggetti.',
     saveItemError: 'Impossibile salvare l\'oggetto.',
     saveItemNamesError: 'Impossibile salvare i nomi degli oggetti.',

@@ -5,11 +5,13 @@
   import StudioFieldLabel from '$lib/components/StudioFieldLabel.svelte';
   import StudioFormLegend from '$lib/components/StudioFormLegend.svelte';
   import StudioFormStatus from '$lib/components/AtelierFormStatus.svelte';
+  import StudioItemSignalCloudFields from '$lib/components/StudioItemSignalCloudFields.svelte';
   import StudioItemRelationFields from '$lib/components/StudioItemRelationFields.svelte';
   import { useI18n } from '$lib/i18n/context.js';
 
   const t = useI18n();
 
+  /** @type {import('./$types').PageProps} */
   let { data, form } = $props();
 
   const presets = $derived(data.presets);
@@ -19,12 +21,15 @@
       title: '',
       preset: data.defaultPreset,
       description: '',
-      relationRows: []
+      relationRows: [],
+      signalCloudState: data.signalCloudState
     }
   );
   /** @type {Array<{ type: string, target: string, label: string }>} */
   let relationRows = $state([]);
   let currentItemId = $state('');
+  /** @type {import('$lib/studio-item-signal-clouds.js').StudioItemSignalCloudSubmittedState} */
+  let signalCloudState = $derived(itemForm.signalCloudState);
 
   $effect(() => {
     relationRows = (itemForm.relationRows ?? []).map((row) => ({ ...row }));
@@ -87,6 +92,8 @@
       />
       <input type="file" name="image_upload" accept="image/jpeg,image/png,image/webp" />
     </label>
+
+    <StudioItemSignalCloudFields registry={data.signalCloudRegistry} bind:state={signalCloudState} />
 
     <StudioItemRelationFields
       bind:rows={relationRows}

@@ -3,6 +3,7 @@
   import { useVisitorI18n } from '$lib/i18n/visitor-context.js';
   import { markedTextToPlainText } from '$lib/marked-text.js';
   import { copyBriefAndOpenSocial } from '$lib/visitor-brief.js';
+  import { readVisitorSignalAnswers } from '$lib/visitor-signal-state.js';
 
   /** @typedef {{ id: string, title: string }} BriefItem */
   /** @typedef {{ id: string, label: string }} SignalOption */
@@ -32,38 +33,20 @@
 
   let copyStatus = '';
   let currentUrl = '';
+  let mounted = false;
+  let selectionVersion = 0;
+
+  $: {
+    // Include same-page answer events as well as item/effective-list updates.
+    selectionVersion;
+    selectedAnswers = readVisitorSignalAnswers(item.id, signalClouds, mounted ? localStorage : null);
+    currentUrl = mounted ? window.location.href : '';
+  }
 
   $: briefText = buildBrief(item, selectedAnswers, currentUrl);
   $: hasSelections = selectedAnswers.length > 0;
   $: emailHref = buildEmailHref(contact.email, item, briefText);
   $: whatsappHref = buildWhatsAppHref(contact.whatsapp, briefText);
-
-  /**
-   * @param {SignalCloud} cloud
-   * @returns {string}
-   */
-  function storageKey(cloud) {
-    return `atelier-kit:signals:${item.id}:${cloud.id}`;
-  }
-
-  function readSelections() {
-    /** @type {VisitorAnswer[]} */
-    const answers = [];
-
-    for (const cloud of signalClouds) {
-      const savedOptionId = localStorage.getItem(storageKey(cloud));
-      const option = cloud.options.find((candidate) => candidate.id === savedOptionId);
-
-      if (option) {
-        answers.push({
-          question: cloud.question,
-          label: option.label
-        });
-      }
-    }
-
-    selectedAnswers = answers;
-  }
 
   /**
    * @param {Event} event
@@ -72,13 +55,12 @@
     const customEvent = /** @type {CustomEvent<{ itemId?: string }>} */ (event);
 
     if (customEvent.detail?.itemId === item.id) {
-      readSelections();
+      selectionVersion += 1;
     }
   }
 
   onMount(() => {
-    currentUrl = window.location.href;
-    readSelections();
+    mounted = true;
 
     window.addEventListener('atelier-kit:signal-change', handleSignalChange);
 

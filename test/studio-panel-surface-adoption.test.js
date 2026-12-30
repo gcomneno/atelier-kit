@@ -60,7 +60,7 @@ function componentCount(source, component) {
 /** @param {string} source @param {string} component */
 function importsStudioComponent(source, component) {
   return new RegExp(
-    `import\\s*\\{[^}]*\\b${component}\\b[^}]*\\}\\s*from\\s*['"]giadaware-ui-components\\/studio['"]`
+    `import\\s*\\{[^}]*\\b${component}\\b[^}]*\\}\\s*from\\s*['"]giadaware-ui-components['"]`
   ).test(source);
 }
 
@@ -79,7 +79,7 @@ function collectSvelteFiles(directory) {
 async function renderRepresentativeComposition() {
   const harnessRoot = fs.mkdtempSync(path.join(root, '.tmp-panel-surface-ssr-'));
   const harnessSource = `<script>
-    import { Panel, Surface } from 'giadaware-ui-components/studio';
+    import { Panel, Surface } from 'giadaware-ui-components';
     let { title = 'Settings' } = $props();
   </script>
 

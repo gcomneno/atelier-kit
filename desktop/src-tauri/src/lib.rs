@@ -15,6 +15,7 @@ use lifecycle::manager::{self, ManagerHandle, Operation, Status as DesktopStatus
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::webview::NewWindowResponse;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -44,6 +45,107 @@ fn studio_url() -> String {
 
 fn preview_url() -> String {
     format!("http://{STUDIO_HOST}:{STUDIO_PORT}{PREVIEW_PATH}")
+}
+
+// Studio is a remote-origin webview. Its preview requests must not acquire
+// general opener IPC authority; only these existing local Visitor links qualify.
+fn valid_studio_preview(url: &Url) -> bool {
+    if url.scheme() != "http" || url.host_str() != Some(STUDIO_HOST)
+        || url.port() != Some(STUDIO_PORT) || !url.username().is_empty()
+        || url.password().is_some() || url.query().is_some() || url.fragment().is_some()
+    {
+        return false;
+    }
+    if url.path() == PREVIEW_PATH { return true; }
+    let Some(id) = url.path().strip_prefix("/items/")
+        .or_else(|| url.path().strip_prefix("/news/")) else { return false; };
+    // Match Studio's existing ID syntax: lowercase alphanumeric segments.
+    id.split('-').all(|segment| !segment.is_empty()
+        && segment.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
+}
+
+fn open_studio_preview(
+    url: &Url,
+    server_running: bool,
+    closing: bool,
+    opener: impl FnOnce(&str) -> Result<(), String>,
+) -> Result<(), String> {
+    if !valid_studio_preview(url) {
+        return Err("Only local Visitor previews can be opened from Atelier Studio. Open other links in your browser.".into());
+    }
+    if !server_running || closing {
+        return Err("The selected site's preview server is not running. Reopen Studio from Atelier Desktop and retry.".into());
+    }
+    opener(url.as_str()).map_err(|error| {
+        format!("Could not open the preview in your default browser. Check the browser and retry. {error}")
+    })
+}
+
+#[cfg(test)]
+mod preview_tests {
+    use super::*;
+    use std::cell::Cell;
+
+    #[test]
+    fn only_existing_visitor_preview_routes_at_the_exact_loopback_origin_are_allowed() {
+        for target in [
+            "http://127.0.0.1:5173/",
+            "http://127.0.0.1:5173/items/first-draft",
+            "http://127.0.0.1:5173/news/spring-announcement",
+            "http://127.0.0.1:5173/items/a1-b2",
+        ] {
+            let url = Url::parse(target).unwrap();
+            let called = Cell::new(false);
+            open_studio_preview(&url, true, false, |value| {
+                assert_eq!(value, target);
+                called.set(true);
+                Ok(())
+            }).unwrap();
+            assert!(called.get());
+        }
+        for target in [
+            "https://127.0.0.1:5173/",
+            "http://localhost:5173/",
+            "http://127.0.0.2:5173/",
+            "http://[::1]:5173/",
+            "http://127.0.0.1:5174/",
+            "http://127.0.0.1.example.org:5173/",
+            "http://127.0.0.1:5173@evil.example/",
+            "http://user:pass@127.0.0.1:5173/",
+            "http://127.0.0.1:5173/studio",
+            "http://127.0.0.1:5173/items/",
+            "http://127.0.0.1:5173/news/other/more",
+            "http://127.0.0.1:5173/items/A",
+            "http://127.0.0.1:5173/items/a--b",
+            "http://127.0.0.1:5173/items/a%2Fb",
+            "http://127.0.0.1:5173/?redirect=https://evil.example",
+            "http://127.0.0.1:5173/#fragment",
+            "file:///tmp/other",
+            "javascript:alert(1)",
+        ] {
+            let url = Url::parse(target).unwrap();
+            let err = open_studio_preview(&url, true, false, |_| {
+                panic!("unexpected opener call for {target}")
+            }).unwrap_err();
+            assert!(err.contains("Only local Visitor previews"), "{target}: {err}");
+        }
+    }
+
+    #[test]
+    fn stopped_or_closing_server_cannot_open_and_opener_failure_is_actionable() {
+        let url = Url::parse("http://127.0.0.1:5173/").unwrap();
+        for (running, closing) in [(false, false), (true, true), (false, true)] {
+            let error = open_studio_preview(&url, running, closing, |_| {
+                panic!("preview must not open when the server is stopped or closing")
+            }).unwrap_err();
+            assert!(error.contains("Reopen Studio"));
+        }
+        let error = open_studio_preview(&url, true, false, |_| {
+            Err("Synthetic browser launch failure".into())
+        }).unwrap_err();
+        assert!(error.contains("Check the browser and retry"));
+        assert!(error.contains("Synthetic browser launch failure"));
+    }
 }
 
 fn config_path(site_path: &Path) -> PathBuf {
@@ -98,7 +200,29 @@ fn open_studio_window(app: &AppHandle) -> Result<(), String> {
         return Ok(());
     }
 
+    let preview_app = app.clone();
     WebviewWindowBuilder::new(app, "studio", WebviewUrl::External(url))
+        .on_new_window(move |url, _features| {
+            let app = preview_app.clone();
+            // The callback must return immediately; querying the lifecycle and
+            // launching the default browser happen outside the webview thread.
+            tauri::async_runtime::spawn(async move {
+                let handle = app.state::<AppState>().lifecycle.clone();
+                let result = match status(handle).await {
+                    Ok(current) => open_studio_preview(
+                        &url, current.server_running, current.closing,
+                        |target| app.opener().open_url(target, None::<&str>).map_err(|e| e.to_string()),
+                    ),
+                    Err(error) => Err(format!("Preview is unavailable. Reopen Studio and retry. {error}")),
+                };
+                if let Err(error) = result {
+                    app.dialog().message(error).title("Atelier Studio preview").show(|_| {});
+                }
+            });
+            // No embedded popup or remote IPC is needed. The validated native
+            // opener handles the one allowed destination instead.
+            NewWindowResponse::Deny
+        })
         .title("Atelier Studio")
         .inner_size(1280.0, 860.0)
         .center()
@@ -251,7 +375,9 @@ fn get_backend_protocol() -> &'static str { "linux-lifecycle-v1" }
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        // The default injected click handler prevents _blank navigation and
+        // invokes opener IPC, which is intentionally unavailable to remote Studio.
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .setup(|app| {
             let events = app.handle().clone();
             let lifecycle = manager::spawn(std::env::current_exe()?, STUDIO_PORT, Duration::from_secs(SERVER_WAIT_SECS), move |status| {

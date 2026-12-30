@@ -119,7 +119,7 @@ test("standard Studio actions adopt the Giada UI Button entry point", () => {
 
     assert.match(
       source,
-      /import\s*\{[^}]*\bButton\b[^}]*\}\s*from\s*['"]giadaware-ui-components\/studio['"]/,
+      /import\s*\{[^}]*\bButton\b[^}]*\}\s*from\s*['"]giadaware-ui-components['"]/,
       `${relativePath}: imports Button from the narrow Studio entry point`,
     );
 
@@ -149,7 +149,7 @@ test("characterized Studio ordering controls delegate to Giada UI ReorderActions
 
     assert.match(
       source,
-      /import\s*\{[^}]*\bReorderActions\b[^}]*\}\s*from\s*['"]giadaware-ui-components\/studio['"]/,
+      /import\s*\{[^}]*\bReorderActions\b[^}]*\}\s*from\s*['"]giadaware-ui-components['"]/,
       `${relativePath}: imports ReorderActions from the narrow Studio entry point`,
     );
 

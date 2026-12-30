@@ -5,6 +5,7 @@ import { createTranslator } from '../src/lib/i18n/index.js';
 import { loadOperatorLocale } from '../src/lib/i18n/load-operator-locale.js';
 import { validateEditorialFields } from '../src/lib/editorial-markup.js';
 import { validateAboutPortraitContent } from '../src/lib/about-config.js';
+import { resolveNewsBodyFormat } from '../src/lib/news-body-format.js';
 import { validateMarkedTextValues } from '../src/lib/marked-text.js';
 import { analyzeCatalogItemRelations, normalizeCatalogItemId } from '../src/lib/item-relations.js';
 import { resolveItemSignalClouds } from '../src/lib/item-signal-clouds.js';
@@ -743,11 +744,18 @@ function inspectNews() {
         technical: 'News body is quite short. Consider adding more useful context.'
       });
     }
-    reportMarkedErrors(source, [
+    const fields = [
       { path: `news.${id}.title`, value: post.title },
-      { path: `news.${id}.excerpt`, value: post.excerpt, mode: 'multiline' },
-      { path: `news.${id}.body`, value: post.body, mode: 'multiline' }
-    ]);
+      { path: `news.${id}.excerpt`, value: post.excerpt, mode: 'multiline' }
+    ];
+    try {
+      if (resolveNewsBodyFormat(post) === 'atelier-mark') fields.push({ path: `news.${id}.body`, value: post.body, mode: 'multiline' });
+    } catch {
+      const detail = t('validate.newsBodyFormatInvalid', { source });
+      addWarning({ source, title: t('doctor.warnings.editorialMarkup.title'), problem: detail,
+        action: t('doctor.warnings.editorialMarkup.action'), detail, technical: detail });
+    }
+    reportMarkedErrors(source, fields);
   }
 }
 

@@ -13,6 +13,7 @@ import {
   LAYOUT_BLOCK_IDS
 } from '../src/lib/layout-blocks.js';
 import { validateLayoutBlockPlacements } from '../src/lib/layout-block-validation.js';
+import { resolveNewsBodyFormat } from '../src/lib/news-body-format.js';
 import { isReadingFormat } from '../src/lib/reading-formats.js';
 import {
   STRUCTURED_READING_BLOCK_TYPES,
@@ -1154,6 +1155,7 @@ function validateNews() {
     }
 
     requireString(post, 'body', source);
+    try { resolveNewsBodyFormat(post); } catch { failKey('newsBodyFormatInvalid', { source }); }
 
     if (
       post.sort_order !== undefined &&

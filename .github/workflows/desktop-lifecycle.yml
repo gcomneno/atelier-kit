@@ -46,6 +46,9 @@ jobs:
         timeout-minutes: 3
         run: |
           cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked --lib lifecycle:: -- --test-threads=1
+      - name: Linux Studio preview destination and error tests
+        timeout-minutes: 3
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked --lib linux_backend::preview_tests -- --test-threads=1
       - name: Linux native supervisor and production integration
         timeout-minutes: 4
         run: cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked --test linux_lifecycle -- --test-threads=1 --nocapture

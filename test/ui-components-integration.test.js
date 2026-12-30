@@ -10,9 +10,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const artifactRelative =
-  'vendor/giadaware-ui-components/3980787/giadaware-ui-components-0.1.0.tgz';
+  'vendor/giadaware-ui-components/2a4f131/giadaware-ui-components-0.1.0.tgz';
 const dependency = `file:${artifactRelative}`;
-const expectedSha256 = '925b5560b65d2ae227cae913a848a677ff2390a65b1ddf4391df7f3a65dee8ba';
+const expectedSha256 = 'b5a82eda06adafe2b22c75acb4aa5a09a9a846168cd6682a276a6416e0569617';
 const npmCache = path.join(os.tmpdir(), 'atelier-kit-npm-cache');
 /** @type {string} */
 let fixtureRoot = '';
@@ -29,9 +29,10 @@ test.before(async () => {
   fs.copyFileSync(path.join(root, 'package-lock.json'), path.join(fixtureRoot, 'package-lock.json'));
   for (const relativePath of [
     artifactRelative,
-    'vendor/giadaware-ui-components/3980787/integration.json',
+    'vendor/giadaware-ui-components/2a4f131/integration.json',
     'src/lib/components/AtelierSocialIcon.svelte',
     'src/lib/components/AtelierFormStatus.svelte',
+    'src/lib/components/NewsMarkdown.svelte',
     'src/lib/social-icon-adapter.js',
     'src/lib/form-status-adapter.js',
     'src/lib/social-networks.js'
@@ -158,11 +159,11 @@ function collectFiles(directory) {
 }
 
 test('records and installs the exact immutable package artifact', () => {
-  const manifest = JSON.parse(read('vendor/giadaware-ui-components/3980787/integration.json'));
+  const manifest = JSON.parse(read('vendor/giadaware-ui-components/2a4f131/integration.json'));
   assert.deepEqual(manifest, {
     package: 'giadaware-ui-components',
     version: '0.1.0',
-    sourceCommit: '3980787c1fd5736cca46467ad51a5617a551c04b',
+    sourceCommit: '2a4f13188eca7ce84473bd3d55fc0283ce21cba8',
     filename: 'giadaware-ui-components-0.1.0.tgz',
     sha256: expectedSha256
   });
@@ -234,69 +235,219 @@ test('lock and install use one physical Svelte runtime and the package host peer
   assert.doesNotMatch(archive.stdout, /(?:^|\/)svelte(?:\/src|\/internal)(?:\/|$)/);
 });
 
-test('package entry points expose the admitted components to explicit consumers', () => {
+test('canonical package exports and exact admitted consumer inventory', () => {
   const packageEntry = fixtureRequire.resolve('giadaware-ui-components');
-  assert.equal(
-    path.relative(fixtureRoot, packageEntry).split(path.sep).join('/'),
-    'node_modules/giadaware-ui-components/dist/index.js'
-  );
-  const packageRoot = fs.readFileSync(packageEntry, 'utf8');
-  assert.match(packageRoot, /FormStatus/);
-  assert.match(packageRoot, /SocialIcon/);
-
-  const studioEntry = fixtureRequire.resolve('giadaware-ui-components/studio');
-  assert.equal(
-    path.relative(fixtureRoot, studioEntry).split(path.sep).join('/'),
-    'node_modules/giadaware-ui-components/dist/studio/index.js'
-  );
-  const studioRoot = fs.readFileSync(studioEntry, 'utf8');
-  assert.match(studioRoot, /EditableList/);
-  assert.match(studioRoot, /EditableListRow/);
-  assert.match(studioRoot, /ReorderActions/);
-  assert.match(studioRoot, /ImageFocalPointControl/);
-
-  const sourceFiles = collectFiles(path.join(root, 'src'))
-    .filter((file) => /\.(?:js|svelte)$/.test(file));
-  /** @type {[string, string][]} */
-  const consumers = [];
+  assert.equal(path.relative(fixtureRoot, packageEntry).split(path.sep).join('/'),
+    'node_modules/giadaware-ui-components/dist/index.js');
+  const pkg = JSON.parse(fs.readFileSync(path.join(fixtureRoot, 'node_modules/giadaware-ui-components/package.json'), 'utf8'));
+  assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './markdown', './styles.css']);
+  assert.equal(pkg.exports['.'].types, './dist/index.d.ts');
+  assert.equal(pkg.exports['./markdown'].types, './dist/markdown.d.ts');
+  assert.throws(() => fixtureRequire.resolve('giadaware-ui-components/studio'), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
+  assert.throws(() => fixtureRequire.resolve('giadaware-ui-components/visitor'), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
+  assert.equal(path.relative(fixtureRoot, fixtureRequire.resolve('giadaware-ui-components/styles.css')).split(path.sep).join('/'),
+    'node_modules/giadaware-ui-components/dist/styles.css');
+  const sourceFiles = collectFiles(path.join(root, 'src')).filter((file) => /\.(?:js|svelte)$/.test(file));
+  /** @type {Record<string, string[]>} */
+  const consumers = {};
   for (const file of sourceFiles) {
     const source = fs.readFileSync(file, 'utf8');
-    if (source.includes("from 'giadaware-ui-components'")) {
-      consumers.push([path.relative(root, file), source]);
-    }
+    assert.doesNotMatch(source, /giadaware-ui-components\/(?:studio|visitor)/);
+    const imports = [...source.matchAll(/import\s*\{([^}]+)\}\s*from 'giadaware-ui-components'/g)];
+    if (imports.length) consumers[path.relative(root, file).split(path.sep).join('/')] =
+      imports.flatMap((entry) => entry[1].split(',').map((name) => name.trim()).filter(Boolean)).sort();
   }
-
-  assert.deepEqual(consumers.map(([file]) => file).sort(), [
-    'src/lib/components/AtelierFormStatus.svelte',
-    'src/lib/components/AtelierSocialIcon.svelte',
-    'src/routes/giada-ui/+page.svelte'
-  ]);
-  for (const [file, source] of consumers) {
-    const rootImports = [...source.matchAll(/import \{([^}]+)\} from 'giadaware-ui-components'/g)];
-    assert.equal(rootImports.length, 1, file);
-    const names = rootImports[0][1].split(',').map((name) => name.trim()).sort();
-    assert.deepEqual(names, file === 'src/routes/giada-ui/+page.svelte'
-      ? ['FormStatus', 'SocialIcon']
-      : [file.includes('AtelierFormStatus') ? 'FormStatus' : 'SocialIcon']);
-    assert.doesNotMatch(source, /giadaware-ui-components\/studio/);
-    if (file !== 'src/routes/giada-ui/+page.svelte') {
-      assert.doesNotMatch(source, /giadaware-ui-components\/visitor/);
-    } else {
-      assert.match(source, /import \{ RelationshipGraph \} from 'giadaware-ui-components\/visitor'/);
-    }
-  }
+  assert.deepEqual(consumers, {
+  "src/lib/components/AtelierFormStatus.svelte": [
+    "FormStatus"
+  ],
+  "src/lib/components/AtelierSocialIcon.svelte": [
+    "SocialIcon"
+  ],
+  "src/lib/components/NewsMarkdown.svelte": [
+    "Markdown"
+  ],
+  "src/lib/components/StudioFieldLabel.svelte": [
+    "FieldLabel"
+  ],
+  "src/lib/components/StudioItemGalleryFields.svelte": [
+    "Button",
+    "EditableList",
+    "EditableListRow",
+    "ReorderActions"
+  ],
+  "src/lib/components/StudioItemMetaFields.svelte": [
+    "Button",
+    "EditableList",
+    "EditableListRow",
+    "ReorderActions"
+  ],
+  "src/lib/components/StudioItemRelationFields.svelte": [
+    "Button"
+  ],
+  "src/routes/giada-ui/+page.svelte": [
+    "FormStatus",
+    "RelationshipGraph",
+    "SocialIcon"
+  ],
+  "src/routes/relationships/+page.svelte": [
+    "RelationshipGraph"
+  ],
+  "src/routes/studio/+page.svelte": [
+    "PageIntro"
+  ],
+  "src/routes/studio/about/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Surface"
+  ],
+  "src/routes/studio/catalog/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Surface"
+  ],
+  "src/routes/studio/collections/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel",
+    "ReorderActions"
+  ],
+  "src/routes/studio/collections/[id]/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel",
+    "ReorderActions"
+  ],
+  "src/routes/studio/collections/new/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel"
+  ],
+  "src/routes/studio/help/+page.svelte": [
+    "PageIntro",
+    "Panel",
+    "Surface"
+  ],
+  "src/routes/studio/items/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel",
+    "ReorderActions",
+    "Surface"
+  ],
+  "src/routes/studio/items/[id]/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel"
+  ],
+  "src/routes/studio/items/new/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel"
+  ],
+  "src/routes/studio/news/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel",
+    "ReorderActions"
+  ],
+  "src/routes/studio/news/[id]/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel"
+  ],
+  "src/routes/studio/news/new/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel"
+  ],
+  "src/routes/studio/readiness/+page.svelte": [
+    "AsyncOperationPanel",
+    "Button",
+    "PageIntro",
+    "Panel"
+  ],
+  "src/routes/studio/signal-clouds/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Surface"
+  ],
+  "src/routes/studio/site/analytics/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel"
+  ],
+  "src/routes/studio/site/appearance/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel"
+  ],
+  "src/routes/studio/site/contact/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel"
+  ],
+  "src/routes/studio/site/footer/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel"
+  ],
+  "src/routes/studio/site/hero/+page.svelte": [
+    "Button",
+    "FormActions",
+    "ImageFocalPointControl",
+    "PageIntro",
+    "Panel"
+  ],
+  "src/routes/studio/site/identity/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel"
+  ],
+  "src/routes/studio/site/layout/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel"
+  ],
+  "src/routes/studio/site/social/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel"
+  ],
+  "src/routes/studio/system/+page.svelte": [
+    "Button",
+    "FormActions",
+    "PageIntro",
+    "Panel"
+  ]
+});
 });
 
-test('relationship overview uses the narrow visitor entry point and forwards canonical item links', async () => {
+test('relationship overview uses the canonical root entry point and forwards canonical item links', async () => {
   const consumer = read('src/routes/relationships/+page.svelte');
-  assert.match(
-    consumer,
-    /import \{ RelationshipGraph \} from 'giadaware-ui-components\/visitor'/
-  );
-  assert.doesNotMatch(consumer, /from 'giadaware-ui-components'/);
+  assert.match(consumer, /import \{ RelationshipGraph \} from 'giadaware-ui-components'/);
 
   const harness = `<script>
-    import { RelationshipGraph } from 'giadaware-ui-components/visitor';
+    import { RelationshipGraph } from 'giadaware-ui-components';
     let { nodes, edges } = $props();
     const labels = {
       region: 'Demo relationships',
@@ -493,4 +644,31 @@ test('a fresh scaffold retains the exact local dependency and artifact', () => {
   } finally {
     fs.rmSync(temporaryRoot, { recursive: true, force: true });
   }
+});
+
+
+test('packed Markdown consumer renders the bounded profile without executable HTML or unsafe links', async () => {
+  const source = '**Bold and *nested***, `code`.  \nNext line\n\n## Heading\n\n- Item one\n- Item two\n\n1. Numbered\n\n> Quoted\n\n[Safe](/about) [Unsafe](javascript:alert(1))\n\n<script>alert(1)</script>\n\n```text\n<code>\n```\n\n---\n\nUnicode: café — è.';
+  const harness = `<script>
+    import NewsMarkdown from '$lib/components/NewsMarkdown.svelte';
+    let { source } = $props();
+  </script><NewsMarkdown {source}/>`;
+  const result = await renderHarness(harness, { source });
+  const body = result.body.replace(/<!--[\s\S]*?-->/g, '');
+  assert.match(body, /<strong>Bold and <em>nested<\/em><\/strong>/);
+  assert.match(body, /<code>code<\/code>/);
+  assert.match(body, /<br\s*\/?>/);
+  assert.match(body, /<h2>Heading<\/h2>/);
+  assert.match(body, /<ul>[\s\S]*<li>[\s\S]*Item one[\s\S]*Item two/);
+  assert.match(body, /<ol[^>]*>[\s\S]*Numbered/);
+  assert.match(body, /<blockquote>[\s\S]*Quoted/);
+  assert.match(body, /href="\/about"/);
+  assert.doesNotMatch(body, /href="javascript:|<script>/);
+  assert.match(body, /&lt;script>/);
+  assert.match(body, /<pre><code>&lt;code>/);
+  assert.match(body, /<hr/);
+  assert.match(body, /café — è\./);
+  const entry = fixtureRequire.resolve('giadaware-ui-components/markdown');
+  const { markdownToPlainText } = await import(pathToFileURL(entry).href);
+  assert.match(markdownToPlainText(source), /Bold and nested, code\./);
 });

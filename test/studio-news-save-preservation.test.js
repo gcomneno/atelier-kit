@@ -198,14 +198,32 @@ test('Local Studio News save preserves client-owned YAML and create remains cano
       fs.readFileSync(path.join(root, 'content/news/fresh-news.yaml'), 'utf8')
     );
 
-    assert.deepEqual(Object.keys(created).sort(), ['body', 'date', 'excerpt', 'id', 'title']);
+    assert.deepEqual(Object.keys(created).sort(), ['body', 'body_format', 'date', 'excerpt', 'id', 'title']);
     assert.deepEqual(created, {
       id: 'fresh-news',
       title: 'Fresh News',
       date: '2026-04-05',
-      body: 'Fresh body with enough detail for a useful news post.',
+      body: ' Fresh body with enough detail for a useful news post. ',
+      body_format: 'markdown',
       excerpt: 'Fresh excerpt'
     });
+    assert.equal(Object.hasOwn(edited, 'body_format'), false);
+    const markdownPath = path.join(root, 'content/news/markdown-post.yaml');
+    const source = '  **Bold** and {strong}literal{/strong}  \n\n    code indent\n\n';
+    fs.writeFileSync(markdownPath, stringify({ id: 'markdown-post', title: 'Markdown', date: '2026-03-01', body_format: 'markdown', body: source }));
+    const submit = (/** @type {FormData} */ body) => editPage.actions.saveNews({ params: { id: 'markdown-post' }, request: new Request('http://localhost/studio/news/markdown-post', { method: 'POST', body }) });
+    const unchanged = await submit(newsForm({ body: source }));
+    assert.notEqual(unchanged?.status, 400, JSON.stringify(unchanged));
+    assert.equal(parse(fs.readFileSync(markdownPath, 'utf8')).body, source);
+    assert.equal(parse(fs.readFileSync(markdownPath, 'utf8')).body_format, 'markdown');
+    const beforeInvalid = fs.readFileSync(markdownPath);
+    const tampered = newsForm({ body: 'Do not write this' }); tampered.set('body_format', 'atelier-mark');
+    assert.equal((await submit(tampered)).status, 400);
+    assert.deepEqual(fs.readFileSync(markdownPath), beforeInvalid);
+    fs.writeFileSync(markdownPath, stringify({ id: 'markdown-post', title: 'Markdown', date: '2026-03-01', body_format: null, body: source }));
+    const invalid = fs.readFileSync(markdownPath);
+    assert.equal((await submit(newsForm({ body: source }))).status, 400);
+    assert.deepEqual(fs.readFileSync(markdownPath), invalid);
   } finally {
     await server?.close();
     process.chdir(originalCwd);

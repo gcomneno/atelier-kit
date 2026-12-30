@@ -1,4 +1,4 @@
-import { isReadingFormat } from '$lib/reading-formats.js';
+import { isReadingFormat } from './reading-formats.js';
 
 const MONTHS =
   /^(?:\d{1,2}\s+)?(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)(?:\s+\d{4})?\.?$/i;

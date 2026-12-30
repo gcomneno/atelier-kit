@@ -16,6 +16,7 @@ import {
 } from '$lib/server/studio-io.js';
 import { getOperatorLocale, getOperatorTranslator } from '$lib/i18n/server.js';
 import { assertValidMarkedText } from '$lib/marked-text.js';
+import { resolveNewsBodyFormat } from '$lib/news-body-format.js';
 import { mergeNewsCanonicalEditValues } from '$lib/news-authoring.js';
 
 function readString(record, key, fallback = '') {
@@ -32,6 +33,7 @@ function loadNewsForm(id) {
     date: readString(post, 'date'),
     excerpt: readString(post, 'excerpt'),
     body: readString(post, 'body'),
+    body_format: resolveNewsBodyFormat(post),
     image_file: readString(post, 'image_file'),
     image_alt: readString(post, 'image_alt')
   };
@@ -81,10 +83,14 @@ export const actions = {
       assertContentId(params.id, t('fields.newsId'), locale);
       const original = readNewsRecord(params.id);
       const formData = await request.formData();
+      const bodyFormat = resolveNewsBodyFormat(original);
+      if (formData.has('body_format')) throw new Error(t('errors.newsBodyFormatChange'));
+      const body = formData.get('body');
+      const checkedBody = requiredField(body, t('fields.newsBody'), locale);
       assertValidMarkedText([
         { path: `news.${params.id}.title`, value: String(formData.get('title') ?? '') },
         { path: `news.${params.id}.excerpt`, value: String(formData.get('excerpt') ?? ''), mode: 'multiline' },
-        { path: `news.${params.id}.body`, value: String(formData.get('body') ?? ''), mode: 'multiline' }
+        ...(bodyFormat === 'atelier-mark' ? [{ path: `news.${params.id}.body`, value: String(body), mode: 'multiline' }] : [])
       ]);
       const upload = formData.get('image_upload');
       let imageFile = optionalField(formData.get('image_file'));
@@ -106,7 +112,10 @@ export const actions = {
         id: readString(original, 'id', params.id),
         title: requiredField(formData.get('title'), t('fields.newsTitle'), locale),
         date,
-        body: requiredField(formData.get('body'), t('fields.newsBody'), locale)
+        body: bodyFormat === 'markdown'
+          ? (String(body).replace(/\r\n/g, '\n') === readString(original, 'body').replace(/\r\n/g, '\n')
+            ? readString(original, 'body') : String(body).replace(/\r\n/g, '\n'))
+          : checkedBody
       };
 
       const excerpt = optionalField(formData.get('excerpt'));

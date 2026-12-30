@@ -837,6 +837,8 @@ export default {
       cancel: 'Annulla'
     },
     newsEdit: {
+      markdownHint: 'Markdown sicuro; il testo sorgente viene conservato.',
+      markdownPreview: 'Anteprima Markdown',
       intro:
         'Modifica i contenuti pubblici del post. Carica una foto qui o usa il campo percorso immagine per casi avanzati.',
       preview: 'Anteprima post',
@@ -1060,6 +1062,7 @@ export default {
     relationDuplicate: 'Relazione duplicata: questo tipo punta già a «{target}».',
     collectionNeedsItems: 'Scegli almeno un oggetto per questa collezione.',
     newsExists: 'Esiste già un post news con id "{id}".',
+    newsBodyFormatChange: 'Il formato del testo News non può essere cambiato tramite questo modulo.',
     newsDateInvalid: 'La data di pubblicazione deve usare il formato YYYY-MM-DD.',
     imageType: 'Usa un’immagine JPG, PNG o WebP.',
     imageRequired: 'Scegli un file immagine da caricare.',
@@ -1399,6 +1402,7 @@ export default {
     newsDateInvalid: '{source}: la data deve usare il formato YYYY-MM-DD.',
     newsSortOrderInvalid:
       '{source}: sort_order deve essere un numero intero quando presente.',
+    newsBodyFormatInvalid: '{source}: body_format non valido; usa atelier-mark o markdown (solo News standard).',
     newsReadingFormatInvalid:
       '{source}: reading_format deve essere uno tra: book (ricevuto "{value}").',
     newsReadingBlocksMustBeArray:

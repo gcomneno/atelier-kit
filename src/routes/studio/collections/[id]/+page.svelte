@@ -1,5 +1,5 @@
 <script>
-  import { Button, FormActions, PageIntro, Panel, ReorderActions } from 'giadaware-ui-components/studio';
+  import { Button, FormActions, PageIntro, Panel, ReorderActions } from 'giadaware-ui-components';
   import MarkedTextField from '$lib/components/MarkedTextField.svelte';
   import { enhance } from '$app/forms';
   import { tick } from 'svelte';

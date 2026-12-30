@@ -36,12 +36,13 @@ export const actions = {
     const titleInput = String(formData.get('title') ?? '').trim();
     const title = titleInput || titleFromItemId(id);
     const date = String(formData.get('date') ?? '').trim();
-    const body = String(formData.get('body') ?? '');
+    const body = String(formData.get('body') ?? '').replace(/\r\n/g, '\n');
     const excerpt = String(formData.get('excerpt') ?? '');
     const imageAlt = String(formData.get('image_alt') ?? '');
     const form = { id, title, date, body, excerpt, image_alt: imageAlt };
 
     try {
+      if (formData.has('body_format')) throw new Error(t('errors.newsBodyFormatChange'));
       const post = createNewsRecord(
         {
           id,

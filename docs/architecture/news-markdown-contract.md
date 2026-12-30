@@ -2,17 +2,12 @@
 
 ## Status and scope
 
-**Status:** Phase 1 documentation contract for Atelier-Kit
-[#374](https://github.com/gcomneno/atelier-kit/issues/374). This records the
-approved ownership and compatibility rules for later implementation. It does
-not implement Markdown, change dependencies or exports, migrate content, or
-claim that the Club reproduction is fixed.
+**Status:** bounded standard News integration in the #383 package migration. The canonical rules below originated as Phase 1 of [#374](https://github.com/gcomneno/atelier-kit/issues/374). The historical proposal language describes the initial decision, superseded by the exact Giada UI artifact and implementation in the [migration record](giada-ui-canonical-migration.md). The real Club article requires separate explicit adoption; no production content is changed here.
 
-The current standard News route splits `body` into editorial paragraphs and
+The legacy standard News route splits `body` into editorial paragraphs and
 renders them through `EditorialText`. Studio, validation and plain projections
-currently treat that field as Atelier Mark. The proposed integration changes
-only the standard News body path; News `title` and `excerpt` remain Atelier
-Mark. `BookReading`, `reading_format`, `reading_blocks`, their selection rules
+retain Atelier Mark for legacy bodies and dispatch explicit Markdown bodies to
+the shared package. News `title` and `excerpt` remain Atelier Mark. `BookReading`, `reading_format`, `reading_blocks`, their selection rules
 and legacy compatibility remain unchanged under the
 [structured-reading contract](structured-reading-contract.md).
 
@@ -51,15 +46,14 @@ is invalid. Absence alone selects the compatibility default. Do not infer the
 format from source punctuation, dates, IDs, client names or apparent Markdown.
 Do not retry with another parser after failure.
 
-Once implemented, every new standard News record must explicitly persist
+Every new standard News record must explicitly persist
 `body_format: markdown`. Creation defaults must not be reused to interpret
 existing records. Editing a record with no discriminator must keep it on the
 legacy path and must not add `markdown` implicitly; explicit `atelier-mark`
 must also remain legacy. Ordinary save, reorder, upload, scaffold upgrade and
 publication must not convert formats or migrate existing content.
 
-The following is a future standard News example, not a claim of current
-runtime support:
+The following is a standard News example:
 
 ```yaml
 id: studio-update
@@ -97,7 +91,7 @@ matter. Existing trusted client-owned fields must retain the established News
 edit-merge behavior. Browser-submitted unrelated fields do not become
 canonical News fields.
 
-The future Markdown editor and preview must use the same package profile as
+The Markdown editor and preview use the same package profile as
 the visitor. The legacy `MarkedTextField` and toolbar remain appropriate only
 for Atelier Mark fields. A format switch or conversion workflow is outside
 this phase; previewing or saving must not silently provide one.
@@ -108,12 +102,11 @@ The package-side design is recorded in Giada UI's
 [Markdown contract](https://github.com/gcomneno/giadaware-ui-components/blob/main/docs/architecture/markdown-contract.md).
 That link identifies the companion document, not evidence of merged code.
 
-A bounded CommonMark profile and `markdown-it` are **proposals subject to
-verification**. No parser dependency, version or complete dialect has been
-selected by this documentation phase. The useful target includes emphasis,
-inline code, links, paragraphs, headings, ordered/unordered lists, blockquotes,
-code blocks and thematic breaks. Line-break behavior, exact supported syntax
-and presentation must be characterized before implementation is accepted.
+The merged Giada UI bounded CommonMark profile uses `mdast-util-from-markdown`
+2.1.0. It includes emphasis, inline code, safe links, paragraphs, headings,
+ordered/unordered lists, blockquotes, code blocks and thematic breaks. The
+package owns the exact syntax and security profile; see its companion contract
+and the migration record for the pinned artifact.
 
 Required safety rules apply regardless of engine: raw HTML must not execute;
 text and code must be escaped; executable or otherwise unsafe URL schemes must
@@ -140,20 +133,19 @@ projection is not an output-context sanitizer.
 
 ## Package artifact and consumer adoption
 
-The Markdown component's root export and a helper-only
-`giadaware-ui-components/markdown` Node entry are **PROPOSED**, not implemented
-or finalized. Exact names, signatures, export conditions, types and graph
-rules require package review and real packed-consumer verification. Node
-helpers must not pull Svelte components, browser APIs or CSS into feeds and
-other server consumers.
+The package exports `Markdown` from its canonical root and
+`markdownToPlainText` from the helper-only `giadaware-ui-components/markdown`
+Node entry. The lockfile and packed-consumer tests establish these export
+conditions and types. Node helpers do not pull Svelte components, browser APIs
+or CSS into feeds and other server consumers.
 
 Package implementation, immutable artifact migration and Atelier-Kit adoption
 are separate reviewable steps. A new artifact must have its own source commit,
 path/filename and checksum; never overwrite a previously pinned tarball even
 when the package version is unchanged. Verify the exact new bytes in a clean
 consumer before updating the kit's dependency, lockfile and integration.
-Retain the prior artifact and pin for rollback. No artifact work occurs in
-Phase 1, and no registry publication is authorized.
+Retain the prior artifact and pin for rollback. The #383 artifact migration
+is recorded separately; no registry publication is authorized.
 
 Existing Club content requires separate explicit adoption after package and
 kit support are verified. Do not rewrite its published source, infer Markdown

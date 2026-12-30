@@ -1,3 +1,4 @@
+import { newsPlainDescription } from '../news-body.js';
 import { resolveAbsoluteImageUrl, resolveAbsoluteUrl } from '$lib/site-meta.js';
 import { resolveDocumentTitle } from '$lib/site-branding.js';
 import { getNewsPosts, getSiteConfig } from '$lib/server/showcase.js';
@@ -50,18 +51,6 @@ function formatRssPubDate(date) {
   return parsed.toUTCString();
 }
 
-/**
- * @param {{ excerpt?: string, body: string }} post
- */
-function postDescription(post) {
-  if (post.excerpt) {
-    return markedTextToPlainText(post.excerpt);
-  }
-
-  const firstLine = post.body.split('\n').find((line) => line.trim() !== '');
-
-  return markedTextToPlainText(firstLine?.trim() ?? '');
-}
 
 /**
  * @param {string} path
@@ -98,7 +87,7 @@ export function buildNewsFeed(origin) {
 
   const items = getNewsPosts().map((post) => {
     const link = absolute(`/news/${post.id}`);
-    const description = postDescription(post);
+    const description = newsPlainDescription(post);
     const imageFile = post.image_file;
 
     return {

@@ -1,4 +1,6 @@
 <script>
+  import NewsMarkdown from '$lib/components/NewsMarkdown.svelte';
+  import { resolveNewsBodyFormat } from '$lib/news-body-format.js';
   import NewsDetailAfterBody from '$lib/client-extension/NewsDetailAfterBody.svelte';
   import BookReading from '$lib/components/BookReading.svelte';
   import ImageLightbox from '$lib/components/ImageLightbox.svelte';
@@ -25,7 +27,7 @@
   );
 
   const paragraphs = $derived(
-    splitEditorialParagraphs(data.post.body)
+    resolveNewsBodyFormat(data.post) === 'markdown' ? [] : splitEditorialParagraphs(data.post.body)
   );
 
   function formatDate(/** @type {string} */ value) {
@@ -92,9 +94,13 @@
       {/if}
 
       <div class="body">
-        {#each paragraphs as paragraph}
-          <EditorialText tag="p" value={paragraph} />
-        {/each}
+        {#if resolveNewsBodyFormat(data.post) === 'markdown'}
+          <NewsMarkdown source={data.post.body} />
+        {:else}
+          {#each paragraphs as paragraph}
+            <EditorialText tag="p" value={paragraph} />
+          {/each}
+        {/if}
       </div>
 
       <NewsDetailAfterBody post={data.post} />

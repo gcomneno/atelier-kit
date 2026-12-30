@@ -267,7 +267,7 @@ test('visitor imports and sample callbacks contain no authoring, persistence or 
   const page = read('src/routes/giada-ui/+page.svelte');
   const loader = read('src/routes/giada-ui/+page.server.js');
   assert.match(page, /import \{ FormStatus, SocialIcon \} from 'giadaware-ui-components'/);
-  assert.match(page, /import \{ RelationshipGraph \} from 'giadaware-ui-components\/visitor'/);
+  assert.match(page, /import \{ RelationshipGraph \} from 'giadaware-ui-components'/);
   assert.doesNotMatch(page, /studio|\$app\/|fetch\(|localStorage|sessionStorage|document\.|window\.|goto\(|<form\b/);
   const scripts = [...page.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
     .map((match) => match[1]).join('\n');

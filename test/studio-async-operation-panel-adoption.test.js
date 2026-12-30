@@ -9,7 +9,7 @@ const page = fs.readFileSync(pagePath, 'utf8');
 test('Readiness imports the installed AsyncOperationPanel and explicit adapter', () => {
   assert.match(
     page,
-    /import\s*\{[^}]*AsyncOperationPanel[^}]*Button[^}]*\}\s*from\s*['"]giadaware-ui-components\/studio['"]/
+    /import\s*\{[^}]*AsyncOperationPanel[^}]*Button[^}]*\}\s*from\s*['"]giadaware-ui-components['"]/
   );
   assert.match(
     page,

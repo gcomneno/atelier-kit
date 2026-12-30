@@ -1,5 +1,5 @@
 <script>
-  import { Button } from 'giadaware-ui-components/studio';
+  import { Button } from 'giadaware-ui-components';
   import { tick } from 'svelte';
   import StudioFieldLabel from './StudioFieldLabel.svelte';
   import { useI18n } from '$lib/i18n/context.js';

@@ -270,6 +270,9 @@ test('canonical package exports and exact admitted consumer inventory', () => {
   "src/lib/components/StudioFieldLabel.svelte": [
     "FieldLabel"
   ],
+  "src/lib/components/StudioItemSignalCloudFields.svelte": [
+    "Button"
+  ],
   "src/lib/components/StudioItemGalleryFields.svelte": [
     "Button",
     "EditableList",

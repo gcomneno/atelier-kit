@@ -4,6 +4,12 @@ Atelier-Kit is a lightweight configurable showcase kit for makers, artists, arti
 
 It is designed for people who want a clean online catalog for handmade items without starting a full e-commerce project.
 
+## Public vertical demos
+
+[<img src="docs/images/lume-di-forgia-cover.webp" width="260" alt="Lume di Forgia: illustrative jewelry showcase">](https://lume-di-forgia-atelier-kit.light-lark-5639.chatgpt.site/) [<img src="docs/images/linea-infissi-cover.webp" width="260" alt="Linea Infissi: illustrative window showcase">](https://linea-infissi-anteprima.light-lark-5639.chatgpt.site/)
+
+[Lume di Forgia](https://lume-di-forgia-atelier-kit.light-lark-5639.chatgpt.site/) · [Linea Infissi](https://linea-infissi-anteprima.light-lark-5639.chatgpt.site/)
+
 ## Core idea
 
 Configure the site, add items and images, deploy the showcase.
